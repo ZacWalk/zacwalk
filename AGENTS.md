@@ -133,8 +133,9 @@ web/
 ## Project themes
 
 The Projects section takes its cue from Fabrice Bellard's home page: plain, unassuming, and
-dense with links. There are no cards. Each interest is a short first-person story with the
-achievements linked inline, and one picture.
+dense with links. Each interest is a first-person story with the achievements linked inline
+and one picture. Frame each theme's story once; use subheadings and space for its chapters.
+Keep the hero introduction, section leads, theme titles and picture captions on the page surface.
 
 Each theme is a `<section class="theme">` with a `.theme-head` (a `NN/NN` counter and an `h3`)
 and a `.theme-body`: a `.theme-story` of a few short paragraphs, and one

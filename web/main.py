@@ -212,11 +212,11 @@ def robots_txt() -> Response:
 
 @app.get("/sitemap.xml")
 def sitemap_xml() -> Response:
-    today = date.today().isoformat()
+    # No <lastmod>: nothing records when the page last changed (App Engine stamps deployed
+    # files 1980-01-01), and search engines ignore a lastmod that is always today.
     pages = [
         {
             "loc": f"{SITE_ORIGIN}/",
-            "lastmod": today,
             "changefreq": "weekly",
             "priority": "1.0",
         },

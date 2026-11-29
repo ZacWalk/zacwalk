@@ -99,11 +99,25 @@
         {
           "@type": "ItemList",
           "name": "Sites by Zac Walker",
+          {#- Each site's home page declares the same WebSite @id and credits the Person above. #}
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Diffractor", "url": "https://www.diffractor.com/" },
-            { "@type": "ListItem", "position": 2, "name": "64Ready", "url": "https://64ready.com/" },
-            { "@type": "ListItem", "position": 3, "name": "Alpha Galactica", "url": "https://alphagalactica.com/" },
-            { "@type": "ListItem", "position": 4, "name": "OldThinkPad", "url": "https://oldthinkpad.com/" }
+            {%- for name, url in [
+                  ("Diffractor", "https://diffractor.com/"),
+                  ("64Ready", "https://64ready.com/"),
+                  ("Alpha Galactica", "https://alphagalactica.com/"),
+                  ("OldThinkPad", "https://oldthinkpad.com/")] %}
+            {
+              "@type": "ListItem",
+              "position": {{ loop.index }},
+              "item": {
+                "@type": "WebSite",
+                "@id": "{{ url }}#website",
+                "name": "{{ name }}",
+                "url": "{{ url }}",
+                "author": { "@id": "{{ site_origin }}/#zac" }
+              }
+            }{% if not loop.last %},{% endif %}
+            {%- endfor %}
           ]
         }
       ]
@@ -153,11 +167,11 @@ STATUS   STILL LEARNING</pre>
         <p class="eyebrow">Learn, unlearn, relearn —
           <a href="https://en.wikipedia.org/wiki/Alvin_Toffler" target="_blank" rel="noopener">Alvin Toffler</a>
         </p>
-        <p class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</p>
-        <p class="summary">
-          These are the sites I run and the projects I keep coming back to,
-          from organizing photos to emulating the Commodore 64 I started on.
-        </p>
+        <div class="hero-intro">
+          <p class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</p>
+          <p class="summary">I learned to program on a Commodore 64. Here you can try my emulator,
+            browse the photo software I&rsquo;ve been writing since 1998, and see what else I build.</p>
+        </div>
         <nav class="social" aria-label="Portfolio and profiles">
           <a class="hero-hint" href="#sites">Explore my sites <span aria-hidden="true">&darr;</span></a>
           <span class="profile-links">
@@ -184,8 +198,9 @@ STATUS   STILL LEARNING</pre>
           <p class="load" data-name="PROJECTS" aria-hidden="true">LOAD"PROJECTS",8,1</p>
           <h2 id="projects-heading">My Projects</h2>
         </header>
-        <p class="stack-intro">Five things I keep coming back to. Most of the code is open source: a mixture of C++ and
-          Rust, often for Windows, and mostly written to answer a question I could not stop thinking about.</p>
+        <p class="stack-intro">Most of these projects started with something I wanted to try:
+          making a video call over 2G, running a language model on a CPU, or booting DOS on my IBM 5150.
+          Most of the code is open source, in C++ or Rust.</p>
         <nav class="theme-nav" aria-label="Project themes">
           <ol>
             <li><a href="#theme-photos"><span class="theme-num">01</span> Photos</a></li>
@@ -208,19 +223,17 @@ STATUS   STILL LEARNING</pre>
               </div>
               <figcaption>Diffractor browsing a photo library.</figcaption>
             </figure>
-            <div class="theme-story">
-              <p>I take a lot of photos and videos. In 1998 I wrote my own PC photo management software, ArtMate, a
-                tiny thumbnail browser. It was fast and minimal because life is too short for slow software. It grew
-                into ImageWalker, shareware that turned out to be surprisingly popular, and
-                <a href="https://imagewalker.com" target="_blank" rel="noopener">ImageWalker</a> grew into
-                <a href="https://diffractor.com" target="_blank" rel="noopener">Diffractor</a>.</p>
-              <p>Diffractor is free, local-only and fast, with Direct3D and SIMD doing the heavy lifting. It reads RAW,
-                puts photos on a map from their GPS, spots duplicates even after they have been resized or re-encoded,
-                and speaks 14 languages. It is <a href="https://github.com/ZacWalk/diffractor" target="_blank"
-                  rel="noopener">open source</a> too. Twenty-odd years in, I am still not sure it is finished.</p>
+            <div class="theme-story" data-reading="panel">
+              <p>In 1998 I wrote ArtMate, a tiny thumbnail browser for my photos. I wanted to see what was in a folder
+                without waiting for each file to open. ArtMate grew into
+                <a href="https://imagewalker.com" target="_blank" rel="noopener">ImageWalker</a>, and then into
+                <a href="https://diffractor.com/" target="_blank" rel="noopener">Diffractor</a>.</p>
+              <p>Diffractor reads RAW files, plots geotagged photos on a map and spots duplicates even after resizing
+                or re-encoding. It runs locally and is free and <a href="https://github.com/ZacWalk/diffractor" target="_blank"
+                  rel="noopener">open source</a>.</p>
               <p>I have also brought <a href="https://github.com/ZacWalk/imagewalker" target="_blank"
-                  rel="noopener">imagewalker</a> back to modern 64-bit Windows, old versions and a new 3.0 alongside
-                them. It shares <a href="https://github.com/ZacWalk/libfiles" target="_blank"
+                  rel="noopener">imagewalker</a> back to modern Windows. The collection brings the earlier editions
+                together with version 3.0. It shares <a href="https://github.com/ZacWalk/libfiles" target="_blank"
                   rel="noopener">libfiles</a> with Diffractor: one C++20 library for media formats and metadata, so a
                 format fix lands in both.</p>
             </div>
@@ -238,17 +251,14 @@ STATUS   STILL LEARNING</pre>
                   alt="low-ban showing a 500 kbit/s webcam feed next to an 11 kbit/s version with face landmarks drawn on"
                   width="1200" height="559" loading="lazy" decoding="async" />
               </div>
-              <figcaption>low-ban: a webcam at 500 kbit/s, and at 11 kbit/s with the face landmarks drawn
-                on.</figcaption>
+              <figcaption>The same webcam frame at 500 kbit/s and at 11 kbit/s with facial landmarks.</figcaption>
             </figure>
-            <div class="theme-story">
-              <p>My first brush with machine learning came at a Microsoft hackathon around 2015, while I was working on
-                Skype. The idea was a video call that worked over a 2G network, at about 10 kbit/s. At that speed all
-                you can send is a blurry mess, so <a href="https://github.com/ZacWalk/low-ban" target="_blank"
-                  rel="noopener">low-ban</a> tracks the landmarks of your face and sends those along too: you can at
-                least see whether someone is smiling. I demoed it to Skype's head of design, who wore all black and
-                really looked the part. Nothing came of it, but I still poke at it; these days a learned autoencoder
-                runs beside a classic codec on the same webcam frame.</p>
+            <div class="theme-story" data-reading="panel">
+              <p>At a Skype hackathon around 2015, I tried to make a video call work over 2G at about 10 kbit/s.
+                The picture was a blur, but <a href="https://github.com/ZacWalk/low-ban" target="_blank"
+                  rel="noopener">low-ban</a> could send the outlines of a face alongside it. You could still tell
+                when someone smiled. I use the same webcam frames to compare a learned autoencoder with a
+                conventional codec.</p>
               <p>Having been a compiler engineer for a while, I also wondered how far I could get running an LLM on
                 an ordinary CPU. <a href="https://github.com/ZacWalk/nncpu" target="_blank" rel="noopener">nncpu</a>
                 is where that led: a Rust library and command-line app, ported from my earlier C++ implementation.
@@ -272,12 +282,11 @@ STATUS   STILL LEARNING</pre>
               </div>
               <figcaption>trade-rl: a DQN run on six months of ETHUSDT one-minute bars.</figcaption>
             </figure>
-            <div class="theme-story">
-              <p>I have always found the financial world fascinating. In 2007 I worked at Merrill Lynch, the year it
-                lost more than $20 billion on subprime mortgages. Not my fault. I invest in technology stocks myself
-                and publish my research at
-                <a href="https://alphagalactica.com" target="_blank" rel="noopener">Alpha Galactica</a>. It is not
-                financial advice. I also tinker with reinforcement learning and trading in
+            <div class="theme-story" data-reading="panel">
+              <p>I worked at Merrill Lynch in 2007. I invest in technology stocks and publish the research I use at
+                <a href="https://alphagalactica.com" target="_blank" rel="noopener">Alpha Galactica</a>.
+                It&rsquo;s my own reading of the market, not financial advice.</p>
+              <p>To experiment with reinforcement learning, I built
                 <a href="https://github.com/ZacWalk/trade-rl" target="_blank" rel="noopener">trade-rl</a>, an offline
                 research bench written in Rust. An agent picks short, flat or long after each bar closes, and
                 walk-forward experiments compare it with baselines and controls. The trading costs are part of the
@@ -303,38 +312,41 @@ STATUS   STILL LEARNING</pre>
               </div>
               <figcaption>lib8bit, my C64 emulator, running a BASIC demo.</figcaption>
             </figure>
-            <div class="theme-story">
-              <h4>Running old machines</h4>
-              <p>I learned to program on a Commodore 64. I think it is a machine simple enough for anyone to understand
-                how computers work. <a href="https://64ready.com" target="_blank" rel="noopener">64Ready</a> is my
-                educational C64 emulator in the browser: type BASIC into a live machine, single-step 6502 assembly, or
-                watch the bus traffic as it boots. <a href="https://github.com/ZacWalk/lib8bit" target="_blank"
-                  rel="noopener">lib8bit</a> is my embeddable C++20 C64 emulator, with a small Windows host.</p>
-              <p>When Microsoft open-sourced MS-DOS 4.0, I wanted to build it myself, but that needs the original 16-bit
-                tools, so I wrote <a href="https://github.com/ZacWalk/libdos" target="_blank" rel="noopener">libdos</a>,
-                a DOS emulator library with command-line and windowed hosts, and its own 16-bit C compiler. Its
-                demu runner builds and boots
-                <a href="https://github.com/ZacWalk/dos4z" target="_blank" rel="noopener">dos4z</a>, a version of DOS 4.0
-                with bug fixes and larger disk support. It allows my IBM 5150 to boot and work well with my CF hard
-                drive adapter.</p>
-              <h4>Building tools for Windows on Arm</h4>
-              <p>In 2022 I wrote the proposal for Microsoft to back a
-                <a href="https://gcc.gnu.org/gcc-15/changes.html#aarch64" target="_blank" rel="noopener">GNU toolchain
-                  for Windows on Arm</a>. It was accepted, and I worked with Linaro's compiler team and other
-                open-source contributors to <a href="https://github.com/gcc-mirror/gcc/commits?author=ZacWalk"
-                  target="_blank" rel="noopener">add support for that backend</a>.</p>
-              <p>In that role I did a lot of low-level training inside Microsoft.
-                <a href="https://github.com/ZacWalk/vector-experiments" target="_blank"
-                  rel="noopener">vector-experiments</a> started life as that course: in its 64-byte distance
-                benchmark, hand-written AVX2 beats the scalar MSVC build by about 34 times.</p>
-              <h4>Rust on Windows</h4>
-              <p>Later I moved to work on Rust at Microsoft, where
-                <a href="https://github.com/microsoft/oxidizer" target="_blank" rel="noopener">Oxidizer</a> is the
-                framework behind some of its most critical services. One of my first Rust experiments was
-                <a href="https://github.com/ZacWalk/http-sys-rust" target="_blank" rel="noopener">http-sys-rust</a>,
-                now an async server on the Windows kernel's HTTP stack, with a benchmark harness to compare it with
-                axum. One of our Rust experts said the first version looked like a C++ developer trying to write
-                Rust. Fair enough.</p>
+            <div class="theme-story" data-reading="panel">
+              <section>
+                <h4>Running old machines</h4>
+                <p>What I love about the Commodore 64 is that you can follow a program all the way down to the chips.
+                  In <a href="https://64ready.com" target="_blank" rel="noopener">64Ready</a> you can type BASIC into
+                  a live machine, single-step 6502 assembly, or watch the bus traffic as it boots.
+                  <a href="https://github.com/ZacWalk/lib8bit" target="_blank" rel="noopener">lib8bit</a> is my
+                  embeddable C++20 C64 emulator, with a small Windows host.</p>
+                <p>When Microsoft open-sourced MS-DOS 4.0, I wanted to build it with the original 16-bit tools.
+                  I wrote <a href="https://github.com/ZacWalk/libdos" target="_blank" rel="noopener">libdos</a>,
+                  a DOS emulator library with its own 16-bit C compiler. Its demu runner builds and boots
+                  <a href="https://github.com/ZacWalk/dos4z" target="_blank" rel="noopener">dos4z</a>, a version of
+                  DOS 4.0 with bug fixes and support for larger disks. My IBM 5150 can boot it from a CompactFlash adapter.</p>
+              </section>
+              <section>
+                <h4>Building tools for Windows on Arm</h4>
+                <p>In 2022 I wrote the proposal for Microsoft to back a
+                  <a href="https://gcc.gnu.org/gcc-15/changes.html#aarch64" target="_blank" rel="noopener">GNU
+                    toolchain for Windows on Arm</a>. I then worked with Linaro's compiler team and other
+                  open-source contributors to <a href="https://github.com/gcc-mirror/gcc/commits?author=ZacWalk"
+                    target="_blank" rel="noopener">add the target to GCC</a>.</p>
+                <p>I also taught low-level optimisation at Microsoft.
+                  <a href="https://github.com/ZacWalk/vector-experiments" target="_blank"
+                    rel="noopener">vector-experiments</a> grew out of that course. In its 64-byte distance
+                  benchmark, hand-written AVX2 runs about 34 times as fast as the scalar MSVC build.</p>
+              </section>
+              <section>
+                <h4>Rust on Windows</h4>
+                <p>I moved on to Rust at Microsoft, working on the
+                  <a href="https://github.com/microsoft/oxidizer" target="_blank" rel="noopener">Oxidizer</a>
+                  services framework. One of my first Rust experiments was
+                  <a href="https://github.com/ZacWalk/http-sys-rust" target="_blank" rel="noopener">http-sys-rust</a>,
+                  an async server on the Windows kernel's HTTP stack. One of our Rust experts said the first version
+                  looked like a C++ developer trying to write Rust. Fair enough.</p>
+              </section>
             </div>
           </div>
         </section>
@@ -353,48 +365,46 @@ STATUS   STILL LEARNING</pre>
               <figcaption>dde, potato, sys-mate and ergo-active, on a Windows 95 teal
                 desktop.</figcaption>
             </figure>
-            <div class="theme-story">
-              <h4>Desktop utilities</h4>
-              <p>I grew up in the glory days of Win32, when an app was one small, fast .exe, and I have been writing
-                them ever since. Around 2000 my employer still supported Windows 95, whose task manager really was
-                basic, so I wrote my own improved version,
-                <a href="https://github.com/ZacWalk/sys-mate" target="_blank" rel="noopener">sys-mate</a>.
-                It now shows live performance charts, processes, network connections and windows.
-                Around that time I also wrote <a href="https://github.com/ZacWalk/ergo-active" target="_blank"
-                  rel="noopener">ergo-active</a> with my London neighbour, a Swedish furniture designer. It reminds you
-                to take a break if you have been using the computer too long.</p>
-              <h4>Working on Electron</h4>
-              <p>Then I spent a few years on the other side of the fence, owning the native code in the Teams desktop
-                app, which ran on Electron. I managed that team but did make a few Electron contributions: I
-                <a href="https://github.com/electron/electron/pull/13463" target="_blank" rel="noopener">swapped
-                  Electron's WTL file dialogs for plain Win32</a>,
-                <a href="https://github.com/electron/electron/pull/13914" target="_blank" rel="noopener">extended its
-                  tracing</a> so we could see where the memory went, and wrote
-                <a href="https://github.com/ZacWalk/electron-bench" target="_blank" rel="noopener">electron-bench</a>,
-                which shows that the IPC path everyone argues about barely changes latency, but changes main-process CPU
-                by more than 60 times. My longest-lasting contribution is a &ldquo;temporary&rdquo; fix to Chromium's build from
-                2018. It is still in Electron today,
-                <a href="https://github.com/electron/electron/blob/main/patches/chromium/ignore_rc_check.patch"
-                  target="_blank" rel="noopener">FIXME</a> and all.</p>
-              <h4>My own tools and games</h4>
-              <p>I have my own C++20 platform and UI layer for native apps,
-                <a href="https://github.com/ZacWalk/libdesktop" target="_blank" rel="noopener">libdesktop</a>, shared
-                by the editor, browser and Diffractor. They build with
-                <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a>, a PowerShell build and
-                dependency tool that scaffolds projects and drives CMake. My editor,
-                <a href="https://github.com/ZacWalk/dde" target="_blank" rel="noopener">dde</a>, renders with plain
-                GDI and lets me edit, build, test and run dd projects from the keyboard, with the output beside the
-                code. <a href="https://github.com/ZacWalk/potato" target="_blank" rel="noopener">potato</a> is the
-                web browser I wrote to learn CSS: probably the worst in the world, but its HTML/CSS engine is now a
-                reusable library, libwebvis. Still no JavaScript.</p>
-              <p><a href="https://github.com/ZacWalk/fast-draw" target="_blank" rel="noopener">fast-draw</a> is for
-                vector diagrams and quick sketches, with its own anti-aliased software renderer. And a few games:
-                <a href="https://github.com/ZacWalk/zpilot" target="_blank" rel="noopener">zpilot</a> began in
-                1995 as a Turbo C++ game for DOS; now it is a Windows cave flyer, hauling an orb on a swinging chain.
-                My port of
-                <a href="https://github.com/ZacWalk/stuntcarracer" target="_blank" rel="noopener">Stunt Car Racer</a>,
-                which I loved on my C64, draws the whole race with a software 3D renderer, without GPU
-                acceleration.</p>
+            <div class="theme-story" data-reading="panel">
+              <section>
+                <h4>Desktop utilities</h4>
+                <p>I grew up with Win32, when an app could be one small, fast .exe. Around 2000 my employer still
+                  supported Windows 95. I wanted a better task manager, so I wrote
+                  <a href="https://github.com/ZacWalk/sys-mate" target="_blank" rel="noopener">sys-mate</a>.
+                  It shows live performance charts, processes, network connections and windows.</p>
+                <p>Around the same time, my London neighbour, a Swedish furniture designer, helped me write
+                  <a href="https://github.com/ZacWalk/ergo-active" target="_blank" rel="noopener">ergo-active</a>.
+                  It reminds you to take a break when you&rsquo;ve been at the computer too long.</p>
+              </section>
+              <section>
+                <h4>Working on Electron</h4>
+                <p>The Teams desktop app ran on Electron. I
+                  <a href="https://github.com/electron/electron/pull/13463" target="_blank" rel="noopener">swapped
+                    Electron's WTL file dialogs for plain Win32</a> and
+                  <a href="https://github.com/electron/electron/pull/13914" target="_blank" rel="noopener">extended its
+                    tracing</a> so we could see where the memory went. In 2018 I also patched a Chromium build check,
+                  complete with a <a href="https://github.com/electron/electron/blob/main/patches/chromium/ignore_rc_check.patch"
+                    target="_blank" rel="noopener">FIXME</a>.</p>
+                <p>I wrote <a href="https://github.com/ZacWalk/electron-bench" target="_blank" rel="noopener">electron-bench</a>
+                  to compare ways of passing messages between processes. They had similar latency but differed by more
+                  than a factor of 60 in main-process CPU use.</p>
+              </section>
+              <section>
+                <h4>My own tools and games</h4>
+                <p>My editor, browser and Diffractor share a C++20 UI library,
+                  <a href="https://github.com/ZacWalk/libdesktop" target="_blank" rel="noopener">libdesktop</a>,
+                  and a PowerShell build tool, <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a>.
+                  In my editor, <a href="https://github.com/ZacWalk/dde" target="_blank" rel="noopener">dde</a>,
+                  I can build, test and run a project from the keyboard, with the output beside the code.</p>
+                <p><a href="https://github.com/ZacWalk/potato" target="_blank" rel="noopener">potato</a> is the
+                  browser I wrote to learn CSS. Its HTML and CSS engine became a reusable library, libwebvis.
+                  <a href="https://github.com/ZacWalk/fast-draw" target="_blank" rel="noopener">fast-draw</a>
+                  is for vector diagrams and quick sketches, with its own anti-aliased software renderer.</p>
+                <p><a href="https://github.com/ZacWalk/zpilot" target="_blank" rel="noopener">zpilot</a> began in
+                  1995 as a Turbo C++ game for DOS. In the Windows version you fly through caves hauling an orb on a
+                  swinging chain. My port of <a href="https://github.com/ZacWalk/stuntcarracer" target="_blank"
+                    rel="noopener">Stunt Car Racer</a>, which I loved on my C64, draws the whole race in software.</p>
+              </section>
             </div>
           </div>
         </section>
@@ -406,7 +416,6 @@ STATUS   STILL LEARNING</pre>
           <h2 id="about-heading">Professional Work</h2>
         </header>
         <div class="cv-section">
-          <p>See also <a href="#sites">My Sites</a>.</p>
           <article class="job" data-reading="panel">
             <header class="job-head" data-reading="head">
               <h3 class="job-role">Principal Engineer</h3>
@@ -419,18 +428,16 @@ STATUS   STILL LEARNING</pre>
               </p>
             </header>
 
-            <p>Microsoft is one of the world's great companies. The challenge is the sheer scale: you work on systems
-              with hundreds of millions of users, and you have to stay aligned with thousands of colleagues across every
-              time zone. It is an intense experience, and no other company I know comes close to that level of
-              immersion. I honestly don't know where the last 10+ years went.</p>
+            <p>I joined Microsoft in 2013 to work on Skype video calling. Since then I&rsquo;ve worked on Teams,
+              compilers for Windows on Arm and services written in Rust. For the things I build outside work,
+              see <a href="#sites">My Sites</a>.</p>
 
             <ol class="timeline">
               <li class="entry">
                 <div class="entry-year">2024</div>
                 <div class="entry-body">
-                  <h4>Helping develop <a href="https://github.com/microsoft/oxidizer" target="_blank"
-                      rel="noopener">Oxidizer</a> — the Rust Substrate services framework used to power some of
-                    Microsoft's most mission-critical services.</h4>
+                  <h4>Building Rust services with <a href="https://github.com/microsoft/oxidizer" target="_blank"
+                      rel="noopener">Oxidizer</a></h4>
                   <p>Wrote Oxidizer components and optimised performance, and worked with partner teams to replace
                     existing C# services with Rust.</p>
                 </div>
@@ -480,10 +487,9 @@ STATUS   STILL LEARNING</pre>
               <li class="entry">
                 <div class="entry-year">2013</div>
                 <div class="entry-body">
-                  <h4>Led a team (9 devs) building C/C++ NPAPI web browser plugins for video calling.</h4>
-                  <p>Powered Skype, Lync and Facebook video calling for tens of millions of users. Kept critical
-                    functionality available by successfully transitioning to WebRTC. Optimised video rendering using
-                    SIMD, Direct3D, OpenGL and other platform hardware support.</p>
+                  <h4>Video calling in the browser</h4>
+                  <p>I led nine developers building C and C++ browser plug-ins for Skype, Lync and Facebook.
+                    We moved calling from NPAPI to WebRTC and sped up video rendering with SIMD, Direct3D and OpenGL.</p>
                 </div>
               </li>
             </ol>
@@ -500,11 +506,8 @@ STATUS   STILL LEARNING</pre>
                 <span class="job-dates">Jan 2005 – Feb 2010</span>
               </p>
             </header>
-            <p>Coached clients to be more productive using agile methods, providing training in TDD, refactoring, CI and
-              test automation. Mostly C++ and C# projects. Demonstrated improved cycle times and quality metrics, and
-              leveraged a strong technical background to bridge the management and developer worlds.</p>
-            <p>Back in those days, Thoughtworks was a real leader in the industry. I met some amazing people and
-              learnt more than at any other point in my career.</p>
+            <p>I coached C++ and C# teams in test-driven development, refactoring and continuous integration.
+              Working alongside the developers helped me explain to their managers why those practices mattered.</p>
           </article>
 
           <article class="job" data-reading="panel">
@@ -518,13 +521,10 @@ STATUS   STILL LEARNING</pre>
                 <span class="job-dates">1996 – 2004</span>
               </p>
             </header>
-            <p>Led C++ desktop development of graphical process-modelling software through multiple full lifecycle
-              releases. Introduced agile methods to the company, improving quality with 60% fewer QA and user-reported
-              bugs. Wrote a 2D rendering framework optimised for available hardware.</p>
-            <p>Casewise was the most fun company I ever worked at, largely because of George Keeling, the founder. He
-              was my boss for most of the time — completely high-energy crazy in a good way. It was a small company,
-              and my colleagues and I did some amazing work; maybe the most enjoyable and productive period of my
-              career.</p>
+            <p>I led development of a C++ desktop application for drawing business processes and wrote its 2D
+              renderer. After we introduced agile methods, QA and users reported 60% fewer bugs.</p>
+            <p>It was a small team. George Keeling, the founder, was my boss for much of that time. His energy
+              made Casewise one of the most enjoyable places I&rsquo;ve worked.</p>
           </article>
         </div>
       </section>
@@ -547,11 +547,8 @@ STATUS   STILL LEARNING</pre>
                 <span class="job-dates">1992</span>
               </p>
             </header>
-            <p>Graduated as part of one of QUT's pioneering cohorts shortly after it gained university status. Built a
-              solid foundation in computer science back when the Intel 486 was the absolute pinnacle of new technology,
-              which means my ability to adapt and learn new frameworks has been tested across three decades of
-              continuous change.</p>
-            <p>It is an extremely beautiful campus in the centre of Brisbane, if you ever get the chance to visit.</p>
+            <p>I graduated shortly after QUT gained university status, when an Intel 486 was still a high-end PC.
+              Gardens Point is worth a visit for the riverside setting alone.</p>
             <figure class="job-figure">
               <img src="/static/images/qut.webp" alt="QUT campus in Brisbane" width="1100" height="404" loading="lazy"
                 decoding="async" />

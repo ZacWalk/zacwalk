@@ -45,12 +45,15 @@ class ContentTests(unittest.TestCase):
             r'<script type="application/ld\+json">(.*?)</script>', html, re.S
         )
         assert script is not None
-        site_list = next(
-            item
-            for item in json.loads(script.group(1))["@graph"]
-            if item["@type"] == "ItemList"
-        )
-        self.assertEqual(actual, [item["url"] for item in site_list["itemListElement"]])
+        graph = json.loads(script.group(1))["@graph"]
+        site_list = next(item for item in graph if item["@type"] == "ItemList")
+        person = next(item for item in graph if item["@type"] == "Person")
+        sites = [element["item"] for element in site_list["itemListElement"]]
+        self.assertEqual(actual, [site["url"] for site in sites])
+        for site in sites:
+            with self.subTest(site=site["name"]):
+                self.assertEqual(site["@id"], site["url"] + "#website")
+                self.assertEqual(site["author"], {"@id": person["@id"]})
         self.assertNotIn("https://zacwalk.com/", actual)
         self.assertIn('href="#sites">My Sites</a>', html[html.index('id="about"'):])
 
@@ -106,13 +109,21 @@ class ContentTests(unittest.TestCase):
         website = next(item for item in graph if item["@type"] == "WebSite")
         self.assertEqual(website["name"], "ZacWalk")
         self.assertEqual(website["url"], "https://zacwalk.com/")
+        # The other sites credit their maker by this @id; change them with it.
+        person = next(item for item in graph if item["@type"] == "Person")
+        self.assertEqual(person["@id"], "https://zacwalk.com/#zac")
         sites = next(item for item in graph if item["@type"] == "ItemList")
         self.assertIn(
             {
                 "@type": "ListItem",
                 "position": 2,
-                "name": "64Ready",
-                "url": "https://64ready.com/",
+                "item": {
+                    "@type": "WebSite",
+                    "@id": "https://64ready.com/#website",
+                    "name": "64Ready",
+                    "url": "https://64ready.com/",
+                    "author": {"@id": "https://zacwalk.com/#zac"},
+                },
             },
             sites["itemListElement"],
         )
