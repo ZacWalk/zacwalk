@@ -61,28 +61,28 @@ export function drawCards(g, game) {
   if (s === 'over' || s === 'initials' || s === 'scores') g.drawImage(game.dither, 0, 0);
 
   if (s === 'ready' && t < 150) {
-    centre(`STAGE ${(game.stageIndex % 5) + 1}`, 44, WHITE, { bold: true, scale: 2 });
-    centre(game.st.info.name, 66, YELLOW, { bold: true });
-    if (game.st.loop) centre(`LOOP ${game.st.loop + 1}`, 78, PINK);
-    if (game.t % 30 < 20) centre('GET READY', 94, LBLUE);
+    centre(`STAGE ${(game.stageIndex % 5) + 1}`, 10, WHITE, { bold: true, scale: 2 });
+    if (game.st.loop) centre(`LOOP ${game.st.loop + 1}`, 28, PINK);
+    if (game.t % 30 < 20) centre('GET READY', game.st.loop ? 38 : 29, LBLUE);
     if (game.stageIndex === 0) {
       const help = touch
         ? ['DRAG ANYWHERE TO FLY', 'HOLD ON TO FIRE, LET GO TO BLAST']
         : ['ARROWS OR WASD TO FLY', 'HOLD SPACE TO FIRE AND CHARGE, LET GO TO BLAST'];
-      help.forEach((line, i) => centre(line, 122 + i * 11, LGREY));
+      help.forEach((line, i) => centre(line, 130 + i * 10, LGREY));
     }
   } else if (s === 'warning') {
     stripes(g, 4, game.t);
     stripes(g, PH - 10, game.t);
-    if (game.t % 30 < 20) centre('WARNING', 52, RED, { bold: true, scale: 2 });
-    centre('A HUGE BUG IS APPROACHING FAST', 80, WHITE);
-    centre(game.st.info.boss, 96, YELLOW, { bold: true });
+    if (game.t % 30 < 20) centre('WARNING', 46, RED, { bold: true, scale: 2 });
+    centre('A HUGE BOSS IS APPROACHING FAST', 74, WHITE);
+    centre(game.st.info.boss, 90, YELLOW, { bold: true });
+    if (game.st.info.bossNote) centre(game.st.info.bossNote, 104, LGREY);
   } else if (s === 'boss' && game.boss) {
     game.boss.drawBar(g);
   } else if (s === 'clear') {
     centre('STAGE CLEAR', 40, WHITE, { bold: true, scale: 2 });
-    if (t > 40) centre(`${game.st.info.boss} FIXED`, 66, YELLOW);
-    if (t > 80 && game.bonus) centre(`NO MISS BONUS ${game.bonus}`, 80, LGREEN);
+    if (t > 40) centre(`${game.st.info.boss} DEFEATED`, 66, YELLOW);
+    if (t > 80 && game.bonus) centre(`CLEAN BUILD BONUS ${game.bonus}`, 80, LGREEN);
     if (game.stageIndex % 5 === 4 && t > 130) {
       centre('BACK WHERE IT ALL BEGAN', 104, LBLUE);
       text(g, 'READY.', MID - 18, 118, LBLUE);

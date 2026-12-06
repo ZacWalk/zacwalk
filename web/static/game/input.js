@@ -9,7 +9,6 @@ const KEYS = {
   fire: ['Space', 'KeyZ', 'KeyX', 'KeyJ', 'Enter', 'NumpadEnter'],
   pause: ['KeyP'],
   mute: ['KeyM'],
-  full: ['KeyF'],
 };
 const GAME_KEYS = new Set(Object.values(KEYS).flat());
 
@@ -34,22 +33,33 @@ export class Input {
     on(dialog, 'keydown', (e) => {
       // A focused button keeps Space and Enter for itself.
       if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
+      // Leave browser shortcuts (Ctrl/Cmd/Alt) alone, and avoid stuck keys when Meta swallows keyup.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) {
         this.pressed.add(e.code);
         // Typed letters come from the key's character, so they follow the keyboard's layout;
         // the controls above go by where keys are, which suits WASD on any layout.
-        if (/^[a-z0-9]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) this.typed.push(e.key.toUpperCase());
+        if (/^[a-z0-9.!?]$/i.test(e.key)) this.typed.push(e.key.toUpperCase());
+        else if (e.key === 'Backspace') this.typed.push('\b');
       }
       this.held.add(e.code);
     });
-    on(dialog, 'keyup', (e) => this.held.delete(e.code));
-    on(window, 'blur', () => this.held.clear());
+    on(window, 'keyup', (e) => this.held.delete(e.code));
+    const releaseAll = () => {
+      this.held.clear();
+      this.finger = null;
+    };
+    on(window, 'blur', releaseAll);
+    on(document, 'visibilitychange', () => {
+      if (document.hidden) releaseAll();
+    });
 
     // A finger steers by dragging: the ship moves as far as the finger does, wherever it
     // started, so a thumb never covers the ship. Holding on fires; letting go fires the beam.
     on(canvas, 'pointerdown', (e) => {
-      if (this.finger) return;
+      if (this.finger || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      canvas.focus({ preventScroll: true });
       this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
       if (e.pointerType !== 'mouse') this.touched = true;
       canvas.setPointerCapture(e.pointerId);
@@ -58,30 +68,40 @@ export class Input {
     on(canvas, 'pointermove', (e) => {
       const f = this.finger;
       if (!f || f.id !== e.pointerId) return;
-      const dx = (e.clientX - f.x) / this.scale;
-      const dy = (e.clientY - f.y) / this.scale;
+      const scale = this.scale > 0 ? this.scale : 1;
+      const dx = (e.clientX - f.x) / scale;
+      const dy = (e.clientY - f.y) / scale;
       this.drag.x += dx;
       this.drag.y += dy;
       f.moved += Math.abs(dx) + Math.abs(dy);
       f.x = e.clientX;
       f.y = e.clientY;
     });
-    const lift = (e) => {
+    const cancel = (e) => {
+      if (this.finger?.id === e.pointerId) this.finger = null;
+    };
+    on(canvas, 'pointerup', (e) => {
       if (this.finger?.id !== e.pointerId) return;
       if (this.finger.moved < 6) this.tapped = true;
       this.finger = null;
-    };
-    on(canvas, 'pointerup', lift);
-    on(canvas, 'pointercancel', lift);
+    });
+    on(canvas, 'pointercancel', cancel);
+    on(canvas, 'lostpointercapture', cancel);
   }
 
   /* Reads the first gamepad, so its stick, pad and buttons count as the same actions. */
   poll() {
-    const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected);
+    let pad = null;
+    try {
+      pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected) ?? null;
+    } catch {
+      pad = null;
+    }
     const now = { x: 0, y: 0, fire: false, pause: false, up: false, down: false, left: false, right: false };
     if (pad) {
-      const [ax = 0, ay = 0] = pad.axes;
-      const b = (i) => !!pad.buttons[i]?.pressed;
+      const [ax = 0, ay = 0] = pad.axes ?? [];
+      const buttons = pad.buttons ?? [];
+      const b = (i) => !!buttons[i]?.pressed;
       now.left = b(14) || ax < -0.4;
       now.right = b(15) || ax > 0.4;
       now.up = b(12) || ay < -0.4;

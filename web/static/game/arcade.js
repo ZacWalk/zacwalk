@@ -62,29 +62,87 @@ export async function play({ audio = null, opener = null, onClose = null } = {})
   let raf = 0;
   let closed = false;
 
-  // Whole device pixels per game pixel, so every pixel is the same size; below one, as large
-  // as fits.
+  let backing = 1;
+  let dirty = true;
+
+  const drawLoading = () => {
+    g.setTransform(backing, 0, 0, backing, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, W, H);
+    text(g, 'LOADING', W / 2, H / 2 - 4, LBLUE, { align: 'center' });
+  };
+
+  // Whole device pixels per game pixel, so every pixel stays the same size; below one, as large
+  // as fits. Pick the largest exact divisor of `scale` up to 5 so the CSS upscale stays an exact
+  // integer on 1440p/4K/Retina displays while keeping backing fillrate bounded.
+  const bestBacking = (scale) => {
+    if (scale < 1) return 1;
+    const s = Math.round(scale);
+    for (let b = Math.min(5, s); b >= 1; b--) if (s % b === 0) return b;
+    return 1;
+  };
+
+  const focusCanvas = () => canvas.focus({ preventScroll: true });
+
   const fit = () => {
+    if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
     const dpr = window.devicePixelRatio || 1;
     const k = Math.min((window.innerWidth * dpr * 0.96) / W, (window.innerHeight * dpr * 0.9) / H);
     const scale = k >= 1 ? Math.floor(k) : k;
     const width = (W * scale) / dpr;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${(H * scale) / dpr}px`;
-    input.scale = width / W;
+    input.scale = Math.max(0.01, width / W);
+    backing = bestBacking(scale);
+    if (canvas.width !== W * backing || canvas.height !== H * backing) {
+      canvas.width = W * backing;
+      canvas.height = H * backing;
+      g.imageSmoothingEnabled = false;
+      dirty = true;
+      if (!game) drawLoading();
+    }
+    if (game) game.pixelScale = backing;
+  };
+  let fullscreenExitedAt = -Infinity;
+  const onFullscreen = () => {
+    if (!document.fullscreenElement) fullscreenExitedAt = performance.now();
+    fit();
+    if (!closed) focusCanvas();
   };
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else document.documentElement.requestFullscreen?.().catch(() => {});
   };
-  // Escape quits and F toggles full screen, except while typing initials. Escape is handled
-  // here rather than left to the dialog's own cancel, which not every browser (or embedded
-  // browser) sends.
+  // Keep Tab on the canvas while loading or in active unpaused play; paused and end-of-run
+  // screens still allow Tab to reach Mute and Quit.
+  const lockTab = () => !game || (!game.paused && game.state !== 'over' && game.state !== 'scores' && game.state !== 'initials');
+  // Escape quits (or leaves fullscreen first), F toggles full screen, and Ctrl+F1..Ctrl+F5
+  // jump directly to stages 1-5 for testing (bound on window so shortcuts still fire in
+  // fullscreen even if focus shifts).
   const onKey = (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (e.repeat) return;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+        return;
+      }
+      if (performance.now() - fullscreenExitedAt < 250) return;
       dialog.close();
-    } else if (e.code === 'KeyF' && !e.repeat && game?.state !== 'initials') fullscreen();
+    } else if (e.code === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && lockTab()) {
+      // Keep stray Tab / Shift+Tab near WASD from moving focus onto Quit mid-game.
+      e.preventDefault();
+    } else if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && /^F[1-5]$/.test(e.code)) {
+      e.preventDefault();
+      if (!e.repeat && game) {
+        game.jumpToStage(Number(e.code.slice(1)) - 1);
+        dirty = true;
+      }
+    } else if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && game?.state !== 'initials') {
+      e.preventDefault();
+      fullscreen();
+    }
   };
   const onVisibility = () => {
     if (document.hidden) game?.setPaused(true);
@@ -97,9 +155,11 @@ export async function play({ audio = null, opener = null, onClose = null } = {})
     closed = true;
     cancelAnimationFrame(raf);
     input.detach();
+    window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', fit);
     window.removeEventListener('blur', onBlur);
     document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('fullscreenchange', onFullscreen);
     sound.then((s) => s.close());
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (dialog.open) dialog.close();
@@ -111,48 +171,84 @@ export async function play({ audio = null, opener = null, onClose = null } = {})
   };
 
   dialog.addEventListener('close', close);
-  dialog.addEventListener('keydown', onKey);
+  dialog.addEventListener('cancel', (e) => {
+    if (document.fullscreenElement || performance.now() - fullscreenExitedAt < 250) e.preventDefault();
+  });
+  dialog.addEventListener('pointerdown', (e) => {
+    if (e.target === dialog) focusCanvas();
+  });
+  window.addEventListener('keydown', onKey);
   quit.addEventListener('click', () => dialog.close());
   mute.addEventListener('click', () => {
     if (game) showMute(game.sound.toggleMute());
-    canvas.focus();
+    focusCanvas();
   });
   window.addEventListener('resize', fit);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('fullscreenchange', onFullscreen);
 
   document.body.append(dialog);
   document.documentElement.classList.add('arcade-open');
   dialog.showModal();
-  canvas.focus();
+  focusCanvas();
   fit();
-
   // LOADING, the way the C64 put it, while the sound chip starts on the audio thread.
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
-  text(g, 'LOADING', W / 2, H / 2 - 4, LBLUE, { align: 'center' });
+  drawLoading();
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const chip = await sound;
-  if (closed) return;
-  game = new Game(g, input, chip, calm);
-  game.onMute = showMute;
+  try {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const chip = await sound;
+    if (closed) return;
+    game = new Game(g, input, chip, calm, { pixelScale: backing });
+    game.onMute = showMute;
+    game.onPause = (paused) => {
+      if (!paused) focusCanvas();
+    };
+    focusCanvas();
+    dirty = true;
+  } catch (err) {
+    close();
+    throw err;
+  }
 
-  let last = performance.now();
+  let last = null;
   let owed = 0;
+  let renderedT = -1;
+  let renderedPaused = false;
+  let renderedStage = -1;
+  let errors = 0;
+  const MAX_CATCHUP = STEP * 4;
+  const MAX_ERRORS = 5;
   const frame = (now) => {
+    if (closed) return;
     raf = requestAnimationFrame(frame);
-    owed += Math.min(250, now - last);
-    last = now;
+    if (last === null) {
+      last = now;
+    } else {
+      let dt = Math.max(0, Math.min(MAX_CATCHUP, now - last));
+      last = now;
+      // Snap slight 59.94–60.1 Hz refresh jitter so standard 60 Hz displays stay 1:1.
+      if (Math.abs(dt - STEP) < 1) dt = STEP;
+      owed += dt;
+    }
     try {
       while (owed >= STEP) {
         game.update();
         owed -= STEP;
       }
-      game.render();
+      if (dirty || game.t !== renderedT || game.paused !== renderedPaused || game.stageIndex !== renderedStage) {
+        game.render();
+        dirty = false;
+        renderedT = game.t;
+        renderedPaused = game.paused;
+        renderedStage = game.stageIndex;
+      }
+      errors = 0;
     } catch (err) {
       console.error(err);
-      dialog.close();
+      owed = 0;
+      if (++errors >= MAX_ERRORS) dialog.close();
     }
   };
   raf = requestAnimationFrame(frame);

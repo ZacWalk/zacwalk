@@ -4,6 +4,7 @@
 
 import { ENDO_AIMS, ENDO_H, ENDO_POSES, ENDO_STRIDE, ENDO_W, GREY, LBLUE, LGREY, WHITE } from './art.js';
 import { CSS, PH, W, blit } from './screen.js';
+import { horizontalShotPocket } from './stage.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
@@ -67,27 +68,29 @@ export const MOVES = {
     e.y = e.y0 + Math.sin(e.t * 0.05 + e.phase) * 6;
   },
 
-  // A snake's head weaves, leaving a trail its body follows.
+  // A snake's head weaves, leaving a trail its body follows in a fixed ring buffer.
   snake(game, e) {
     e.x += e.vx;
     e.y = e.y0 + Math.sin(e.t * 0.035 + e.phase) * 28;
-    e.trail.unshift([e.x, e.y]);
-    if (e.trail.length > 160) e.trail.length = 160;
+    e.trailHead = (e.trailHead - 1) & 127;
+    e.trailX[e.trailHead] = e.x;
+    e.trailY[e.trailHead] = e.y;
     if (--e.reload <= 0) {
       e.reload = Math.round(120 / game.st.hard.fireRate);
       game.aim(e);
     }
   },
 
-  // Each link of the body is where the head was a few frames before. Once the head has left the
-  // screen its trail stops, so the body swims on after it instead.
+  // Each link of the body is where the head was a few frames before. Once the head is gone or
+  // destroyed its trail stops, so the body drifts on after it instead.
   follow(game, e) {
-    if (e.head.gone) {
+    if (e.head.gone || e.head.dead) {
       e.x += e.head.vx;
       return;
     }
-    const trail = e.head.trail;
-    [e.x, e.y] = trail[Math.min(trail.length - 1, e.index * 8)];
+    const idx = (e.head.trailHead + e.index * 8) & 127;
+    e.x = e.head.trailX[idx];
+    e.y = e.head.trailY[idx];
   },
 
   // Hangs from the ceiling and turns towards the ship a little at a time, never aiming into
@@ -121,7 +124,7 @@ export const MOVES = {
     if (!e.firing && !e.turnWait && (facing ? facing !== e.dir : !open)) {
       const lag = e.walked % POSE_STEP;
       e.wx -= e.dir * lag;
-      e.walked -= lag;
+      e.walked = Math.max(0, e.walked - lag);
       e.dir = -e.dir;
       e.turnWait = 40;
       open = canStep(game, e);
@@ -217,8 +220,9 @@ function muzzle(e) {
   return [e.dir < 0 ? e.left + m.x : e.left + ENDO_W - 1 - m.x, e.top + m.y];
 }
 
-/* Sets a robot down at world x or a little after it, on bare floor with room to walk: not on
-   an old computer, a dome or a pillar. Returns it, or null if there is nowhere before `limit`. */
+/* Sets a robot down at world x or a little after it, on bare floor with room to walk and
+   a clear horizontal firing pocket ahead of it (never tucked right behind a retro computer
+   or tall hill where Weapon 1 cannot reach). Returns it, or null if nowhere before `limit`. */
 function placeRobot(game, wx, limit) {
   const L = game.st.level;
   for (; wx < limit; wx += 4) {
@@ -232,6 +236,9 @@ function placeRobot(game, wx, limit) {
       bare &&= L.floor[col] === L.ground[col];
     }
     if (bare && hi - lo <= 6) {
+      if (game.enemies.some((o) => o.kind === 'robot' && !o.dead && Math.abs(o.wx - wx) < 18)) continue;
+      const fh = floorAt(L, wx);
+      if (horizontalShotPocket(L, wx, PH - fh - 15, 5, 14) < 48) continue;
       return game.addEnemy('robot', wx - game.scrollX, PH, {
         wx,
         dir: -1,
@@ -270,15 +277,20 @@ export function spawnWave(game, w, edge = game.width) {
       }
       break;
     case 'spores':
-      for (let i = 0; i <= n; i++) {
+      for (let i = 0; i < n; i++) {
         const y = clamp(w.y + rand(-24, 24), 14, PH - 14);
         add('spore', edge + 12 + i * 34, y, { y0: y, vx: -0.55, phase: rand(0, 6) });
       }
       break;
     case 'snake': {
       // The trail starts as if the snake had been swimming in from off screen.
-      const trail = Array.from({ length: 160 }, (_, k) => [edge + 14 + k * 0.95, w.y]);
-      const head = add('head', edge + 14, w.y, { y0: w.y, vx: -0.95, phase: 0, trail, segments: [], reload: 70 });
+      const trailX = new Float32Array(128);
+      const trailY = new Float32Array(128);
+      for (let k = 0; k < 128; k++) {
+        trailX[k] = edge + 14 + k * 0.95;
+        trailY[k] = w.y;
+      }
+      const head = add('head', edge + 14, w.y, { y0: w.y, vx: -0.95, phase: 0, trailX, trailY, trailHead: 0, segments: [], reload: 70 });
       const length = 8 + Math.min(4, game.stageIndex);
       for (let i = 1; i <= length; i++) head.segments.push(add('segment', edge + 14 + i * 7.6, w.y, { head, index: i }));
       break;
@@ -292,8 +304,29 @@ export function spawnWave(game, w, edge = game.width) {
           if (placeRobot(game, Math.max(ledge.x0 + 8, game.scrollX + edge + 12), ledge.x1 + 40)) placed++;
           continue;
         }
-        const wx = clamp(game.scrollX + edge + rand(10, 120), ledge.x0 + 8, ledge.x1 - 8);
+        const pad = Math.min(8, Math.floor((ledge.x1 - ledge.x0) / 2));
+        const lo = ledge.x0 + pad;
+        const hi = ledge.x1 - pad;
+        let wx = clamp(game.scrollX + edge + rand(10, 120), lo, hi);
         if (wx < game.scrollX + edge + 6) continue;
+        if (horizontalShotPocket(game.st.level, wx, ledge.h + 5, 6, 5) < 48) {
+          // Prefer a firing-pocket-verified spot along the ceiling ledge.
+          const fallback = clamp(game.scrollX + edge + 40 + placed * 36, lo, hi);
+          if (fallback >= game.scrollX + edge + 6 && horizontalShotPocket(game.st.level, fallback, ledge.h + 5, 6, 5) >= 48) {
+            wx = fallback;
+          } else {
+            let bestX = wx;
+            let bestGap = horizontalShotPocket(game.st.level, wx, ledge.h + 5, 6, 5);
+            for (let cx = Math.max(lo, game.scrollX + edge + 8); cx <= hi; cx += 8) {
+              const g = horizontalShotPocket(game.st.level, cx, ledge.h + 5, 6, 5);
+              if (g > bestGap) {
+                bestGap = g;
+                bestX = cx;
+              }
+            }
+            wx = bestX;
+          }
+        }
         add('turret', wx - game.scrollX, ledge.h + 5, { ground: true, aim: Math.PI / 2 + 0.8, reload: Math.round(rand(40, 90)) });
         placed++;
       }
@@ -302,7 +335,7 @@ export function spawnWave(game, w, edge = game.width) {
     case 'robots': {
       let wx = game.scrollX + edge + 12;
       for (let i = 0; i < n; i++) {
-        const robot = placeRobot(game, wx, wx + 140);
+        const robot = placeRobot(game, wx, wx + 220);
         if (!robot) break;
         wx = robot.wx + rand(22, 32);
       }
@@ -332,10 +365,20 @@ export function drawEnemy(g, e) {
   const spr = frames[e.anim ? Math.floor(e.t / e.anim) % frames.length : 0];
   const img = e.flash > 0 ? spr.flash : spr.img;
   if (e.kind === 'turret') {
-    for (let i = 0; i <= 9; i++) {
-      g.fillStyle = CSS[i === 9 ? WHITE : i % 3 === 0 ? GREY : LGREY];
-      g.fillRect(Math.round(e.x + Math.cos(e.aim) * i) - 1, Math.round(e.y + Math.sin(e.aim) * i) - 1, 2, 2);
+    const ca = Math.cos(e.aim);
+    const sa = Math.sin(e.aim);
+    g.fillStyle = CSS[LGREY];
+    g.beginPath();
+    for (let i = 1; i < 9; i++) {
+      if (i % 3 !== 0) g.rect(Math.round(e.x + ca * i) - 1, Math.round(e.y + sa * i) - 1, 2, 2);
     }
+    g.fill();
+    g.fillStyle = CSS[GREY];
+    g.beginPath();
+    for (let i = 0; i < 9; i += 3) g.rect(Math.round(e.x + ca * i) - 1, Math.round(e.y + sa * i) - 1, 2, 2);
+    g.fill();
+    g.fillStyle = CSS[WHITE];
+    g.fillRect(Math.round(e.x + ca * 9) - 1, Math.round(e.y + sa * 9) - 1, 2, 2);
   }
   blit(g, img, Math.round(e.x - spr.w / 2), Math.round(e.y - spr.h / 2), e.flip);
 }

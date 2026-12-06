@@ -8,6 +8,7 @@ import {
   BROWN,
   CYAN,
   DBLUE,
+  DBROWN,
   DGREY,
   GREEN,
   GREY,
@@ -28,19 +29,67 @@ import {
   rng,
 } from './art.js';
 
-/* Five stages, one for each stop on the page's journey back in time, each in the colours of
-   its part of the page: today's greys, Teams purple, amber trading screens, Windows 95 grey and
-   cyan, and the C64's own blue at the end. Bosses are named after the bugs of each era. After
-   the fifth the loop starts again, harder. */
+/* Five stages, one for each classic 1980s CPU architecture, ramping steadily in terrain
+   tightness, enemy waves and boss attack cadence. Each stage opens with the accurate CPU
+   specimen and historical blurb scrolling away in the backdrop, features its iconic 1980s
+   computers multiple times alongside period peripherals, and ends in a centipede-walking
+   real-chip boss framed by dim assembly fragments. After the fifth the loop starts again. */
 export const STAGES = [
   {
-    name: 'THE CLOUD',
-    boss: 'THE HALLUCINATION',
-    kind: 'head',
+    name: '6502',
+    tagline: '8-BIT  1-2 MHZ',
+    cpuSprite: 'cpu_6502',
+    introTitle: 'MOS 6502  1-2 MHZ  1975',
+    introLines: ['THE AFFORDABLE 8-BIT SPARK', 'APPLE II, C64, BBC MICRO, NES'],
+    boss: 'MCS6502',
+    bossNote: 'MOS 6502  DIP-40',
+    kind: 'mos6502',
+    blink: [84, 8, 154, 8],
+    patterns: ['fan', 'guns', 'fan', 'ring'],
+    props: ['apple2', 'joystick', 'c64', 'floppy525', 'apple2', 'c64'],
+    asm: [
+      { col: 3, row: 3, text: 'LDA #$00' },
+      { col: 26, row: 3, text: 'STA $D020' },
+      { col: 6, row: 9, text: 'LDX #$FF' },
+      { col: 4, row: 16, text: 'BNE $0810' },
+      { col: 27, row: 17, text: 'JSR $FFD2' },
+    ],
+    seed: 1982,
+    look: {
+      sky: NIGHT,
+      stars: [NAVY, DBLUE, BLUE, LBLUE],
+      skyline: [NAVY, DBLUE, LBLUE],
+      rock: [DBLUE, BLUE, LBLUE, WHITE],
+      light: YELLOW,
+      flesh: [BROWN, AMBER, YELLOW, WHITE],
+      armour: [DGREY, GREY, LGREY, WHITE],
+      eye: RED,
+      glow: WHITE,
+    },
+  },
+  {
+    name: 'Z80',
+    tagline: '8-BIT  4 MHZ',
+    cpuSprite: 'cpu_z80',
+    introTitle: 'ZILOG Z80  4 MHZ  1976',
+    introLines: ['RICH 8-BIT CODE, BUILT TO RUN', 'ZX SPECTRUM, AMSTRAD CPC, MSX'],
+    boss: 'Z80A CPU',
+    bossNote: 'ZILOG Z80  DIP-40',
+    kind: 'z80',
+    blink: [96, 8, 148, 8],
+    patterns: ['guns', 'fan', 'ring', 'fan'],
+    props: ['spectrum', 'cassette', 'amstrad', 'joystick', 'spectrum', 'amstrad'],
+    asm: [
+      { col: 3, row: 3, text: 'LD A,(HL)' },
+      { col: 27, row: 3, text: 'DJNZ LOOP' },
+      { col: 6, row: 9, text: 'LD BC,$10' },
+      { col: 4, row: 16, text: 'LDIR' },
+      { col: 27, row: 17, text: "EX AF,AF'" },
+    ],
     seed: 2026,
     look: {
       sky: NIGHT,
-      stars: [DGREY, GREY, LGREY, WHITE],
+      stars: [NAVY, DGREY, DGREY, GREY],
       skyline: [NAVY, DBLUE, GREY],
       rock: [DGREY, GREY, LGREY, WHITE],
       light: CYAN,
@@ -51,13 +100,28 @@ export const STAGES = [
     },
   },
   {
-    name: 'ELECTRON',
-    boss: 'THE MEMORY HOG',
-    kind: 'disc',
+    name: '8088',
+    tagline: '16-BIT BUS  4.77 MHZ',
+    cpuSprite: 'cpu_8088',
+    introTitle: 'INTEL 8088  4.77 MHZ  1979',
+    introLines: ['16-BIT CORE ON AN 8-BIT BUS', 'IBM PC 5150, TANDY 1000, XT'],
+    boss: 'I8088',
+    bossNote: 'INTEL 8088  CERDIP-40',
+    kind: 'i8088',
+    blink: [92, 8, 140, 8],
+    patterns: ['fan', 'ring', 'guns', 'spiral'],
+    props: ['ibm', 'dotmatrix', 'tandy1000', 'modem', 'ibm', 'tandy1000'],
+    asm: [
+      { col: 3, row: 3, text: 'MOV AX,0' },
+      { col: 27, row: 3, text: 'INT 21H' },
+      { col: 6, row: 9, text: 'MOV [BX],AL' },
+      { col: 4, row: 16, text: 'REP MOVSB' },
+      { col: 27, row: 17, text: 'PUSH DS' },
+    ],
     seed: 2018,
     look: {
       sky: NIGHT,
-      stars: [DBLUE, PURPLE, LBLUE, WHITE],
+      stars: [NAVY, DBLUE, PURPLE, LBLUE],
       skyline: [NAVY, DBLUE, PURPLE],
       rock: [DBLUE, PURPLE, LBLUE, WHITE],
       light: PINK,
@@ -68,31 +132,60 @@ export const STAGES = [
     },
   },
   {
-    name: 'WALL STREET',
-    boss: 'THE BLACK SWAN',
-    kind: 'wing',
+    name: '68000',
+    tagline: '16/32-BIT  8 MHZ',
+    cpuSprite: 'cpu_68000',
+    introTitle: 'MOTOROLA 68000  8 MHZ  1979',
+    introLines: ['CLEAN 32-BIT POWER FOR GRAPHICS', 'AMIGA 500, MACINTOSH, ATARI ST'],
+    boss: 'MC68000P8',
+    bossNote: 'MOTOROLA 68000  DIP-64',
+    kind: 'm68000',
+    blink: [84, 8, 128, 8],
+    patterns: ['guns', 'spiral', 'ring', 'fan'],
+    props: ['amiga500', 'diskbox', 'macintosh', 'joystick', 'amiga500', 'dotmatrix', 'macintosh'],
+    asm: [
+      { col: 3, row: 3, text: 'MOVE.L D0,D1' },
+      { col: 26, row: 3, text: 'LEA $4000,A0' },
+      { col: 5, row: 9, text: 'DBRA D0,LOOP' },
+      { col: 4, row: 16, text: 'BSR SUB' },
+      { col: 27, row: 17, text: 'RTS' },
+    ],
     seed: 2007,
     look: {
       sky: NIGHT,
-      stars: [BROWN, AMBER, YELLOW, WHITE],
+      stars: [NAVY, DBROWN, BROWN, AMBER],
       skyline: [NAVY, DGREY, AMBER],
       rock: [DGREY, BROWN, AMBER, YELLOW],
       light: LGREEN,
       flesh: [DBLUE, BLUE, LBLUE, WHITE],
       armour: [DGREY, GREY, LGREY, WHITE],
-      bossRamp: [NAVY, DGREY, GREY, LGREY],
       eye: RED,
       glow: LGREEN,
     },
   },
   {
-    name: 'SHAREWARE',
-    boss: 'THE BLUE SCREEN',
-    kind: 'head',
+    name: '80286',
+    tagline: '16-BIT  10 MHZ',
+    cpuSprite: 'cpu_80286',
+    introTitle: 'INTEL 80286  10 MHZ  1982',
+    introLines: ['PROTECTED MODE AT 16-BIT SPEED', 'IBM PC AT, 286 CLONES, OS/2'],
+    boss: '80286-10',
+    bossNote: 'INTEL 80286  PGA-68',
+    kind: 'i80286',
+    blink: [74, 8, 114, 8],
+    patterns: ['ring', 'spawn', 'spiral', 'fan'],
+    props: ['ibmat', 'modem', 'clone286', 'dotmatrix', 'ibmat', 'diskbox', 'clone286'],
+    asm: [
+      { col: 3, row: 3, text: 'MOV AX,ES' },
+      { col: 27, row: 3, text: 'ENTER 8,0' },
+      { col: 6, row: 9, text: 'LMSW AX' },
+      { col: 4, row: 16, text: 'PUSH 0' },
+      { col: 27, row: 17, text: 'IRET' },
+    ],
     seed: 1998,
     look: {
       sky: NIGHT,
-      stars: [DGREY, GREY, CYAN, WHITE],
+      stars: [NAVY, DGREY, DBLUE, CYAN],
       skyline: [NAVY, DGREY, CYAN],
       rock: [DGREY, GREY, CYAN, WHITE],
       light: YELLOW,
@@ -102,30 +195,10 @@ export const STAGES = [
       glow: WHITE,
     },
   },
-  {
-    name: 'COMMODORE 64',
-    boss: '?SYNTAX ERROR',
-    kind: 'c64',
-    seed: 1982,
-    look: {
-      sky: DBLUE,
-      stars: [BLUE, BLUE, LBLUE, WHITE],
-      skyline: [NAVY, NIGHT, BLUE],
-      rock: [NAVY, BLUE, LBLUE, WHITE],
-      light: YELLOW,
-      flesh: [BROWN, AMBER, YELLOW, WHITE],
-      armour: [DGREY, GREY, LGREY, WHITE],
-      eye: RED,
-      glow: WHITE,
-    },
-  },
 ];
 
 /* Rows the ship always has between the floor and the ceiling. */
 export const MIN_GAP = 76;
-
-/* Fat columns of the boss arena, which is flat, at the end of every stage. */
-const ARENA = PLAY_W / 2 + 40;
 
 /* How hard stage `index` is, from 0 for the first stage of the first loop. */
 export function difficulty(index) {
@@ -137,11 +210,21 @@ export function difficulty(index) {
   };
 }
 
+/* Terrain section pools, shifting from open skies on stage 1 to tight corridors, caverns and
+   pillars by stage 5. */
+const TERRAIN_POOLS = [
+  ['open', 'open', 'hills', 'hills', 'hills', 'corridor'],
+  ['open', 'hills', 'hills', 'corridor', 'corridor', 'pillars'],
+  ['open', 'hills', 'corridor', 'corridor', 'cavern', 'pillars'],
+  ['hills', 'corridor', 'corridor', 'cavern', 'cavern', 'pillars'],
+  ['corridor', 'corridor', 'cavern', 'cavern', 'pillars', 'pillars'],
+];
+
 /* The terrain heights for a stage, in rows per fat column, with the domes, tanks and old
    computers on it and the flat stretches where turrets can hang. `ground` is the floor without
    the computers, which art.js draws its machinery to; `floor` is what the ship, shots and
    robots meet. `length` is how far the stage scrolls before its boss, in pixels. */
-export function terrainLevel(seed, length) {
+export function terrainLevel(seed, length, index = 0, propKinds = ['ibm', 'c64', 'spectrum']) {
   const r = rng(seed);
   const cols = Math.ceil((length + PLAY_W) / 2) + 8;
   const floor = new Int16Array(cols);
@@ -156,11 +239,12 @@ export function terrainLevel(seed, length) {
   };
 
   // A plan of sections, flat at both ends: a quiet start, and the boss arena.
+  const pool = TERRAIN_POOLS[Math.min(index, TERRAIN_POOLS.length - 1)];
   const plan = [{ from: 0, kind: 'flat' }];
   let x = 150;
   const arenaStart = Math.floor(length / 2) + 10;
   while (x < arenaStart - 60) {
-    plan.push({ from: x, kind: r.pick(['open', 'hills', 'hills', 'corridor', 'corridor', 'cavern', 'pillars']) });
+    plan.push({ from: x, kind: r.pick(pool) });
     x += r.int(60, 130);
   }
   plan.push({ from: arenaStart - 40, kind: 'flat' });
@@ -170,21 +254,33 @@ export function terrainLevel(seed, length) {
     return s;
   };
 
-  // A stretch of level floor kept for each of the old computers, one of each kind in a
-  // shuffled order, spread through the stage, with the ceiling held up out of the way.
-  const order = ['ibm', 'c64', 'zx81'];
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = r.int(0, i);
-    [order[i], order[j]] = [order[j], order[i]];
+  // Level stretches kept for the stage's retro computers and period peripherals, starting
+  // cleanly past the opening CPU backdrop (col >= 312 -> C64 col >= 78, safely after the
+  // intro's band_left=36 finishes at world_col=76) and spaced >= 41 C64 columns apart before
+  // arenaCol so the C64's single prop character pool never overlaps two props on screen.
+  const firstSite = 312;
+  const lastEnd = arenaStart - 68;
+  const widths = propKinds.map((k) => prop(k).w);
+  const lastStart = lastEnd - widths[widths.length - 1];
+  const sites = [];
+  for (let i = 0; i < propKinds.length; i++) {
+    const step = propKinds.length > 1 ? i / (propKinds.length - 1) : 0.5;
+    let x = Math.round(firstSite + (lastStart - firstSite) * step);
+    if (i > 0) {
+      const prev = sites[i - 1];
+      const prevEndC64 = Math.round(prev.x / 4) + Math.ceil(prev.w / 4);
+      const minX = (prevEndC64 + 41) * 4;
+      if (x < minX) x = minX;
+    }
+    sites.push({ kind: propKinds[i], x, w: widths[i] });
   }
-  const sites = order.map((kind, i) => ({ kind, x: Math.round(arenaStart * (0.24 + 0.26 * i)) + r.int(-24, 24), w: prop(kind).bitmap.w }));
   const kept = (col, pad) => sites.some((s) => col >= s.x - pad && col < s.x + s.w + pad);
 
   const raw = [];
   for (let col = 0; col < cols; col++) {
     const s = sectionAt(col);
     const [f, c] = s.kind === 'flat' ? [10, col >= arenaStart - 40 ? 8 : 0] : shapes[s.kind](col);
-    raw.push(kept(col, 8) ? [10, Math.min(c, 30)] : [f, c]);
+    raw.push(kept(col, 8) ? [10, Math.min(c, 22)] : [f, c]);
   }
   // Ease between sections, then step the heights into terraces, the way machinery is built.
   for (let col = 0; col < cols; col++) {
@@ -250,17 +346,22 @@ export function terrainLevel(seed, length) {
   const props = [];
   const screens = [];
   for (const { kind, x } of sites) {
-    const { bitmap, profile, screens: lit } = prop(kind);
-    const base = Math.max(...floor.subarray(x, x + bitmap.w));
-    for (let i = 0; i < bitmap.w; i++) {
+    const { w, h, profile, screens: lit } = prop(kind);
+    const base = Math.max(...floor.subarray(x, x + w));
+    for (let i = 0; i < w; i++) {
       ground[x + i] = base;
       floor[x + i] = base + profile[i];
     }
     props.push({ kind, x, base });
-    for (const s of lit) screens.push({ ...s, x: 2 * x + s.x, y: PLAY_H - base - bitmap.h + s.y });
+    for (const s of lit) screens.push({ ...s, x: 2 * x + s.x, y: PLAY_H - base - h + s.y });
   }
 
   // Flat runs of at least six fat columns, where turrets can hang.
+  const ledges = buildLedges(floor, ceil, cols);
+  return { seed, cols, floor, ceil, ground, domes, tanks, props, screens, ledges };
+}
+
+function buildLedges(floor, ceil, cols) {
   const ledges = [];
   for (const [side, h] of [
     ['floor', floor],
@@ -275,7 +376,167 @@ export function terrainLevel(seed, length) {
     }
   }
   ledges.sort((a, b) => a.x0 - b.x0);
-  return { seed, cols, floor, ceil, ground, domes, tanks, props, screens, ledges };
+  return ledges;
+}
+
+/* Measure the widest continuous horizontal Weapon-1 firing pocket (in pixels) to the left of
+   a ground/ceiling target at (tx, ty) with half-size (hw, hh) where the ship can sit with at
+   least `margin` pixels of vertical clearance and fire straight horizontally into the target. */
+export function horizontalShotPocket(level, tx, ty, hw, hh, margin = 4) {
+  const { cols, floor, ceil } = level;
+  const hit = (x, y) => {
+    const col = x >> 1;
+    return col >= 0 && col < cols && (y < ceil[col] || y >= PLAY_H - floor[col]);
+  };
+  const shipClear = (wx, py) =>
+    !hit(wx + 28, py + 7) && !hit(wx + 10, py + 3 - margin) && !hit(wx + 12, py + 10 + margin) && !hit(wx + 3, py + 7);
+  const shotClear = (x0, x1, sy) => {
+    for (let x = x0; x <= x1; x += 2) {
+      const col = x >> 1;
+      if (col >= 0 && col < cols && (sy < ceil[col] || sy >= PLAY_H - floor[col])) return false;
+    }
+    return true;
+  };
+  let pyStart = Math.max(2, Math.floor(ty - hh - 9) + 1);
+  if (pyStart & 1) pyStart++;
+  const pyEnd = Math.min(PLAY_H - 14, Math.ceil(ty + hh - 5) - 1);
+  if (pyStart > pyEnd) return 0;
+  let best = 0;
+  let cur = 0;
+  const xMin = Math.max(0, Math.floor(tx - 220));
+  const xMax = Math.floor(tx - 44);
+  const shotEnd = tx - hw - 2;
+  for (let wx = xMin; wx <= xMax; wx += 4) {
+    let ok = false;
+    for (let py = pyStart; py <= pyEnd; py += 2) {
+      if (shipClear(wx, py) && shotClear(wx + 30, shotEnd, py + 7)) {
+        ok = true;
+        break;
+      }
+    }
+    if (ok) {
+      cur += 4;
+      if (cur > best) best = cur;
+    } else {
+      cur = 0;
+    }
+  }
+  return best;
+}
+
+/* Carve tactical floor dips / ceiling alcoves ("gaps" the player can dip into) ahead of
+   tricky floor robots and roof turrets so every one can be engaged cleanly even with
+   Weapon 1's horizontal shot, without disturbing any retro computers. */
+function carveFiringPockets(level, waves) {
+  const { cols, floor, ceil, ground, props, domes, tanks } = level;
+  const propAt = (col) => props.some((p) => col >= p.x - 1 && col < p.x + prop(p.kind).w + 1);
+
+  const carveCeilPocket = (xStartPx, xEndPx, targetCeil) => {
+    const c0 = Math.max(4, Math.floor(xStartPx / 2));
+    const c1 = Math.min(cols - 4, Math.floor(xEndPx / 2));
+    const recess = Math.max(0, Math.floor(targetCeil / 3) * 3);
+    for (let c = c0; c <= c1; c++) {
+      if (ceil[c] > recess) ceil[c] = recess;
+    }
+    // Gentle beveled ramps on the pocket's edges.
+    for (let k = 1; k <= 4; k++) {
+      const cap = recess + k * 6;
+      if (c0 - k >= 0 && ceil[c0 - k] > cap) ceil[c0 - k] = cap;
+      if (c1 + k < cols && ceil[c1 + k] > cap) ceil[c1 + k] = cap;
+    }
+    for (let i = tanks.length - 1; i >= 0; i--) {
+      const t = tanks[i];
+      if (t.fromTop && t.x1 >= c0 - 2 && t.x0 <= c1 + 2) tanks.splice(i, 1);
+    }
+  };
+
+  const carveFloorPocket = (xStartPx, xEndPx, targetFloor) => {
+    const c0 = Math.max(4, Math.floor(xStartPx / 2));
+    const c1 = Math.min(cols - 4, Math.floor(xEndPx / 2));
+    const recess = Math.max(6, Math.floor(targetFloor / 3) * 3);
+    for (let c = c0; c <= c1; c++) {
+      if (propAt(c)) continue;
+      if (ground[c] > recess) ground[c] = recess;
+      if (floor[c] > recess) floor[c] = recess;
+    }
+    for (let k = 1; k <= 4; k++) {
+      const cap = recess + k * 6;
+      if (c0 - k >= 0 && !propAt(c0 - k) && ground[c0 - k] > cap) {
+        ground[c0 - k] = cap;
+        floor[c0 - k] = Math.min(floor[c0 - k], cap);
+      }
+      if (c1 + k < cols && !propAt(c1 + k) && ground[c1 + k] > cap) {
+        ground[c1 + k] = cap;
+        floor[c1 + k] = Math.min(floor[c1 + k], cap);
+      }
+    }
+    for (let i = domes.length - 1; i >= 0; i--) {
+      const d = domes[i];
+      if (d.x + d.r >= c0 - 2 && d.x - d.r <= c1 + 2) domes.splice(i, 1);
+    }
+    for (let i = tanks.length - 1; i >= 0; i--) {
+      const t = tanks[i];
+      if (!t.fromTop && t.x1 >= c0 - 2 && t.x0 <= c1 + 2) tanks.splice(i, 1);
+    }
+  };
+
+  // 1. Ceiling turrets: carve an upward ceiling alcove ahead of any turret blocked by an overhang.
+  for (const w of waves) {
+    if (w.kind !== 'turrets') continue;
+    const enter = w.at + PLAY_W;
+    let placed = 0;
+    for (const l of w.ledges) {
+      if (placed >= w.count) break;
+      if (l.side !== 'ceil') continue;
+      const pad = Math.min(8, Math.floor((l.x1 - l.x0) / 2));
+      const wx = Math.max(l.x0 + pad, Math.min(l.x1 - pad, enter + 40 + placed * 36));
+      if (wx < enter + 6) continue;
+      if (horizontalShotPocket(level, wx, l.h + 5, 6, 5) < 56) {
+        carveCeilPocket(wx - 136, wx - 20, Math.max(0, l.h - 3));
+      }
+      placed++;
+    }
+  }
+
+  // 2. Floor robots: carve a recessed floor dip ahead of robots blocked by hills, domes or pillars.
+  for (const w of waves) {
+    if (w.kind !== 'robots') continue;
+    const enter = w.at + PLAY_W;
+    let wx = enter + 12;
+    for (let i = 0; i < w.count; i++) {
+      let found = null;
+      for (; wx < enter + 200; wx += 4) {
+        let lo = Infinity;
+        let hi = 0;
+        let bare = true;
+        for (let x = wx - 9; x <= wx + 9; x += 2) {
+          const col = Math.max(0, Math.min(cols - 1, Math.floor(x / 2)));
+          lo = Math.min(lo, floor[col]);
+          hi = Math.max(hi, floor[col]);
+          if (floor[col] !== ground[col]) bare = false;
+        }
+        if (bare && hi - lo <= 6) {
+          found = wx;
+          break;
+        }
+      }
+      if (found === null) break;
+      const fh = floor[Math.floor(found / 2)];
+      if (horizontalShotPocket(level, found, PLAY_H - fh - 15, 5, 14) < 56) {
+        carveFloorPocket(found - 120, found - 22, Math.max(6, fh - 3));
+      }
+      wx = found + 28;
+    }
+  }
+
+  // Refresh ledges so turret waves match the carved ceiling contours.
+  level.ledges = buildLedges(floor, ceil, cols);
+  for (const w of waves) {
+    if (w.kind === 'turrets') {
+      const enter = w.at + PLAY_W;
+      w.ledges = level.ledges.filter((l) => l.x1 > enter && l.x0 < enter + 160);
+    }
+  }
 }
 
 /* The whole of stage `index`: its look, its terrain, and its waves, each with the scroll
@@ -287,7 +548,7 @@ export function stage(index) {
   const r = rng(seed ^ 0x5eed);
   const hard = difficulty(index);
   const length = 2700 + 150 * Math.min(index, 6);
-  const level = terrainLevel(seed, length);
+  const level = terrainLevel(seed, length, index, info.props);
 
   // The open air at a pixel column: the band between ceiling and floor, with a margin.
   const air = (px, margin = 14) => {
@@ -303,9 +564,10 @@ export function stage(index) {
   // where there is no ceiling to hang from, robots come instead. The second wave of every
   // stage is robots, so they are never long in coming.
   const waves = [];
-  const kinds = ['swarm', 'swarm', 'darters', 'spores', 'snake', 'robots', 'turrets'];
-  if (index >= 1) kinds.push('rear', 'darters');
+  const kinds = ['swarm', 'swarm', 'darters', 'spores', 'robots', 'turrets'];
+  if (index >= 1) kinds.push('snake', 'rear', 'darters');
   if (index >= 2) kinds.push('snake', 'robots');
+  if (index >= 3) kinds.push('rear', 'darters');
   for (let at = 300; at < length - 260; at += r.int(hard.gap, hard.gap + 70)) {
     const enter = at + PLAY_W;
     let kind = waves.length === 1 ? 'robots' : r.pick(kinds);
@@ -320,6 +582,7 @@ export function stage(index) {
   const mid = Math.round((length * r.range(0.5, 0.62)) / 10) * 10;
   waves.push({ at: mid, kind: 'cruiser', y: Math.round((air(mid + PLAY_W)[0] + air(mid + PLAY_W)[1]) / 2), count: 1 });
   waves.sort((a, b) => a.at - b.at);
+  carveFiringPockets(level, waves);
 
   return {
     index,

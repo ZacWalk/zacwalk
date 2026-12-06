@@ -4,8 +4,9 @@ You are an expert software engineer who prioritizes **Theory Building** and **De
 
 ## Project Overview
 
-This is the personal site of **Zac Walker** — a single page covering his sites, open-source
-projects, professional work and education. The title screen's game loads after the page and
+This is the personal site of **Zac Walker** — a home page covering his sites, open-source
+projects, professional work and education, plus a single-page blog archive at `/blog`.
+The title screen's game loads after the page and
 plays itself behind the portrait. The game and compact navigation are enhancements;
 the page is usable without JavaScript.
 
@@ -13,14 +14,15 @@ The page is a journey back in time. The top is an 80s title screen: the attract 
 shooter in the spirit of R-Type (Irem, 1987), drawn in C64 pixels. The real game plays itself in
 grey behind the portrait, flown by a pilot that plays every game a little differently, and PRESS
 START plays it for real. The portrait sits in a chrome pipe frame with energy bars and a red HUD
-readout, after the C64 Terminator 2 cartridge (Ocean, 1991), under a chrome wordmark. The content
+readout, after the C64 Terminator 2 cartridge (Ocean, 1991), below a chrome wordmark in the sticky
+top bar. The content
 already runs from now back to 1992, and the page ends at a Commodore 64 start-up screen, where it
 all began. Keep that arc when adding things: retro computers first, 80s sci-fi second, and never
 so loud that the project stories are hard to read.
 
 **Site:** ZacWalk at https://zacwalk.com, deployed in `europe-west1`.
 Google Cloud display name: `ZacWalk`; project ID: `zacwalk`. The local folder is
-`rethinkify`; the upstream is `ZacWalk/zacwalk`. Keep the legacy domains mapped to
+`zacwalk`; the upstream is `ZacWalk/zacwalk`. Keep the legacy domains mapped to
 the current app, with their DNS active, for permanent redirects.
 
 ## Tech Stack
@@ -53,6 +55,8 @@ web/
 ## Routes
 
 - `GET /`            — renders the page
+- `GET /blog`        — expandable blog archive; articles use stable `#slug` permalinks
+- `GET /blog/atom.xml` — full-content Atom feed
 - `GET /about`       — 301 to `/#about`, the CV section (the CV was once its own page)
 - `GET /health`      — returns `ok` (200) for uptime checks
 - `GET /robots.txt`  — generated
@@ -61,6 +65,13 @@ web/
 - `GET /game/<version>/<file>.js` — the game's modules, only under the current version token
 
 ## Conventions
+
+- Blog content and image metadata live in `web/blog.json`. Keep article slugs stable:
+  they are also Atom IDs. Unknown historical dates use chosen Sunday dates without qualifiers;
+  verified LinkedIn dates and author-supplied dates stay exact. Bump `_BLOG_UPDATED` in
+  `main.py` when revising content. See `docs/site.md` for archive maintenance.
+  Coding articles use optional sections and the shared `_blog_code.html` component.
+  Example sources live in `static/code/` and are escaped as text in HTML and Atom.
 
 - A strict `Content-Security-Policy` is set in `main.py`. `script-src 'self'` lets the game's
   modules load from this origin, and nothing inline runs. Adding any other script (analytics
@@ -78,14 +89,13 @@ web/
   App Engine stamps every deployed file 1980-01-01, so that would never change.
 - Every `<img>` carries explicit `width`/`height` to avoid layout shift.
 - Images are WebP (or SVG for logos, charts and diagrams), at most 1200px wide. Project images come
-  from the screenshots each repo publishes; `win32-apps.webp` is a composite of four of them
-  (dde, potato, sys-mate and ergo-active) on a Windows 95 teal desktop. The Alpha Galactica and
-  64Ready cards use copies of the original SVG logos from their sibling site repos. `app.yaml`
-  caches `/static/images` for 30 days and images carry no `?v=` token, so when a picture
-  changes, give it a new file name and delete the old one. Reusing a name serves the old picture
-  to returning visitors. The portrait keeps its source name; bump its `v` in the favicon
-  links and the shared card template so cached copies cannot hide a redraw. Delete pictures the
-  page stops using; they stay in git history.
+  from the screenshots each repo publishes (stacked in `.shot-stack` galleries where a theme covers
+  several projects). The Alpha Galactica and 64Ready cards use copies of the original SVG logos from
+  their sibling site repos. `app.yaml` caches `/static/images` for 30 days and images carry no `?v=`
+  token, so when a picture changes, give it a new file name and delete the old one. Reusing a name
+  serves the old picture to returning visitors. The portrait keeps its source name; bump its `v` in
+  the favicon links and the shared card template so cached copies cannot hide a redraw. Delete
+  pictures the page stops using; they stay in git history.
 - No CSS framework and no build step. Anything added to `styles.css` must be used; the file has
   been pruned of dead rules once already.
 - The vector portrait is shared by the favicon and the ZacWalk card on sibling sites.
@@ -99,12 +109,12 @@ web/
   boot screen keeps the C64's blue. Text colours all pass WCAG AA;
   the real C64 text colour (the border, `--c64-border`) does not, so C64 text uses
   `--c64-text` instead.
-- **Type:** VT323 (a DEC VT320 terminal face) for headings and everything shown on an old
-  screen: the `LOAD` lines, the timeline years, PRESS START, and the C64 screens of the footer
-  and the error page. Barlow for reading, Share Tech Mono for HUD labels, captions and meta, and
-  Sixtyfour (a C64 face) for the wordmark alone, at `SCAN` 45 so scan lines show through. Sixtyfour
-  is heavy and wide; it was tried on the small details and read as puffy, so keep it to the
-  wordmark. VT323's characters are 0.4em wide, so the C64 screens size their font to fit forty
+- **Type:** Barlow for reading and page headings. VT323 (a DEC VT320 terminal face) for
+  everything shown on an old screen: the `LOAD` lines, the timeline years, PRESS START, and the
+  C64 screens of the footer and the error page. Share Tech Mono for HUD labels, captions and meta,
+  and Sixtyfour (a C64 face) for the wordmark alone, at `SCAN` 45 so scan lines show through.
+  Sixtyfour is heavy and wide; it was tried on the small details and read as puffy, so keep it to
+  the wordmark. VT323's characters are 0.4em wide, so the C64 screens size their font to fit forty
   columns (`.c64-screen`) rather than filling the frame. Older sections look like older screens
   through their phosphor: the Work heading is amber and the Education heading green, before the
   C64's blue at the bottom. The custom properties are `--font-screen`, `--font-logo`,
@@ -113,17 +123,16 @@ web/
   (`attract.js` and `pilot.js`, see "The game"). Its world is drawn in grey (a CSS filter on the
   `.attract-world` canvas), dimmed so it never competes with the face, and only the shots,
   bullets and explosions keep their colour (`.attract-action`). It is drawn at a whole number of
-  device pixels per game pixel, so every pixel stays the same size, as tall as fits above the
-  wordmark (`--title-overlap`), centred behind the portrait and as wide as the window: its
-  playfield widens to fill it, up to three times the arcade's (`WIDEST` in `screen.js`), so the
-  game plays out either side of the portrait. It fades into the page at its edges through an
-  overlay in the page's own colour; a CSS mask would be redrawn with every frame. PRESS START
-  sits at the portrait's top left and the readout at its bottom right, and both let the game
-  show through. Elements marked `data-covers-game` are the parts of the page over the game; the
-  pilot is told where they are and keeps the ship out from behind them. Without scripts the
-  scene is dark, and for reduced motion it is one still frame. **Pause demo**
+  device pixels per game pixel, so every pixel stays the same size, centred behind the portrait
+  and as wide as the window: its playfield widens to fill it, up to three times the arcade's
+  (`WIDEST` in `screen.js`), so the game plays out either side of the portrait. It fades into the
+  page at its edges through an overlay in the page's own colour; a CSS mask would be redrawn with
+  every frame. PRESS START sits at the portrait's top left and the readout at its bottom right,
+  and both let the game show through. Elements marked `data-covers-game` are the parts of the page
+  over the game; the pilot is told where they are and keeps the ship out from behind them. Without
+  scripts the scene is dark, and for reduced motion it is one still frame. **Pause demo**
   holds the background without disabling the playable arcade; quitting the
-  arcade respects that choice.
+  arcade respects that choice. The chrome `ZacWalk` wordmark sits in the sticky `.topbar`.
 - **C64 touches:** every section heading has a `LOAD"NAME",8,1` line whose status steps through
   `SEARCHING FOR`, `LOADING` and `READY.` as it scrolls in. The footer is a C64 start-up
   screen with its links as `LOAD` commands, and the error page is a C64 error screen.
@@ -148,7 +157,7 @@ every counter, and the timeline names in the "where you are" block of `styles.cs
 The links are the point. Every project name links to its repo or site, and work in other
 people's projects links to the evidence: the GCC commits and release notes, the Electron pull
 requests, Oxidizer. Links into `github.com/ZacWalk/` never break across lines, because names
-such as `trade-db` would otherwise break at the hyphen, so keep those link texts to the repo's
+such as `low-ban` would otherwise break at the hyphen, so keep those link texts to the repo's
 name. Not every repo needs a sentence; the page is meant to stay short.
 
 Only public repos get a link. Check a repo's visibility
@@ -209,17 +218,29 @@ hold fire to shoot and charge the beam, let go to fire it, pick up pods and weap
 boss at the end of every stage. It is a homage, not a copy: every picture, stage, jingle and
 sound effect is made by code from a seed, and the music was composed for it with turbo-sid.
 
-The five stages run back in time like the page: The Cloud, Electron (Teams purple), Wall Street
-(amber screens), Shareware (Windows 95 grey) and the Commodore 64 (its own blue). Each boss is a
-bug of its era, and the last is a C64 `?SYNTAX ERROR` whose cursor is its weak spot; beating it
-ends on `READY.`, as the page does, and the loop starts again, harder.
+The five stages are based on classic 1980s CPU architectures: 6502 (the C64's own blue),
+Z80 (steel), 8088 (purple), 68000 (amber) and 80286 (steel and cyan). Their end-of-stage
+bosses are intact real-chip packages whose IC legs animate in a centipede wave to walk the
+chips around the arena — `MCS6502` (horizontal black DIP-40), `Z80A CPU` (upright black
+DIP-40), `I8088` (purple-ceramic Intel DIP-40 with gold pins), `MC68000P8` (long black
+DIP-64) and `80286-10` (square purple-ceramic package with gold lid and four-sided gold
+pins) — each with a glaring eye on its surface and dim backdrop assembly fragments for its
+architecture; clearing the fifth ends on `READY.`, as the page does, and the loop starts
+again, harder.
 
-The machines it all started on stand on the floor of every stage, as solid as the hull: an IBM
-PC with DOS 4.0z's prompt on its screen, a Commodore 64 at `READY.` and a ZX81 showing its K,
-with their cursors blinking. More old computers glow in the distant skyline. Robots march along
-the floor, chrome endoskeletons after the machines of Terminator 2 (1991), whose C64 cartridge
-the title screen's portrait frame comes from. They stop to fire plasma, raising their rifles to
-follow the ship, and when one is destroyed its skull bounces along the floor.
+Each stage opens with the accurate CPU package and a short historical blurb about the chip and
+its machines etched into the scrolling backdrop, followed by multiple appearances of two iconic
+1980s home computers for that CPU interspersed with era peripherals (5.25" floppy drive,
+datasette, arcade joystick, dot-matrix printer, Hayes Smartmodem and disk box with tank mouse):
+Apple II and Commodore 64 (6502); ZX Spectrum and Amstrad CPC 464 (Z80); IBM PC 5150 and
+Tandy 1000 (8088); Amiga 500 and Apple Macintosh (68000); and IBM PC AT and a 286 PC clone
+(80286). These orthographic hi-res sprites live in `hardware.js` (64-colour artist palette for
+the web game; stage-aware multicolour conversion on the C64). The starfield uses dimmed 1×1
+points so enemy bullets stand out clearly. Floppies, DIP chips, laptops and more old computers
+glow in the distant skyline. Robots march along the floor, chrome endoskeletons after the
+machines of Terminator 2 (1991), whose C64 cartridge the title screen's portrait frame comes
+from. They stop to fire plasma, raising their rifles to follow the ship, and when one is
+destroyed its skull bounces along the floor.
 
 The modules in `web/static/game`, each with one job:
 
@@ -278,9 +299,9 @@ thousand frames and count the deaths and stage clears. The game skips screen sha
 `prefers-reduced-motion` (and always in the attract mode), and keeps its top five scores in
 `localStorage` under `rethinkify-scores`, which `boot.js` reads too, for the HI under the button.
 
-The C64 version, ZZ1 on 64ready's Games page, is drawn by `art.js` and laid out by `stage.js`:
-`tools/zz/convert.mjs` in the 64ready repository imports them from here. A change to either
-reaches the C64 only when that is rebuilt with `node tools\zz\build.mjs --convert`.
+The C64 version, Rat72 on 64ready.com, is drawn by `art.js` and laid out by `stage.js`:
+`tools/rat72/convert.mjs` in the 64ready repository imports them from here. A change to either
+reaches the C64 only when that is rebuilt with `node tools\rat72\build.mjs --convert`.
 
 ## Content
 
@@ -290,10 +311,12 @@ reaches the C64 only when that is rebuilt with `node tools\zz\build.mjs --conver
   the README before changing a number; where the README defers to a doc, use that doc.
   Claims about work in other projects come from the commits,
   pull requests and release notes they link to. What only Zac can vouch for (writing the
-  Windows on Arm proposal, Merrill Lynch in 2007) is told as his own account.
-- The themes, and their order, are deliberate: Photos & video (Diffractor), AI & machine
-  learning, Markets & money, Compilers & emulators, and Win32 apps last, ending on the games.
+  Windows on Arm proposal, working in finance) is told as his own account.
+- The themes, and their order, are deliberate: Photos & video (Diffractor), Desktop apps,
+  Compilers & emulators, AI & machine learning, and Markets & money last.
   Do not sort them. Each story runs roughly in the order things happened.
+- Markets & money says only that Zac worked in finance and does his own technology research,
+  which he publishes at Alpha Galactica. Keep other finance projects and detail out of it.
 
 ## Local Development
 

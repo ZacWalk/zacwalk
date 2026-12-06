@@ -1,26 +1,28 @@
-/* The boss at the end of each stage. It slides in, bobs, and opens its eye to attack (on the
-   C64 it shows its cursor); the eye is the only place it can be hurt, and only while it is
-   open. The rest of it, body and limbs, stops shots and is deadly to touch. */
+/* The boss at the end of each stage. It walks in on animated centipede legs, patrols the
+   right arena, and opens its surface eye to attack; the eye is the only place it can be hurt,
+   and only while it is open. The rest of the chip casing stops shots and is deadly to touch. */
 
 import { AMBER, CLEAR, DGREY, LGREY, RED, WHITE, YELLOW } from './art.js';
-import { CSS, PH, W, sprite, text } from './screen.js';
+import { CSS, PH, W, canvasOf, sprite, text } from './screen.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-/* The order each kind of boss runs through its attacks. */
+/* Default attack order and eye timings, overridden per stage in stage.js so boss
+   pressure rises steadily from stage 1 to stage 5. */
 const PATTERNS = {
-  head: ['fan', 'ring', 'guns', 'spiral'],
-  disc: ['ring', 'spawn', 'fan', 'spiral'],
-  wing: ['guns', 'fan', 'spiral', 'ring'],
-  c64: ['fan', 'spiral', 'ring', 'guns'],
+  mos6502: ['fan', 'guns', 'fan', 'ring'],
+  z80: ['guns', 'fan', 'ring', 'fan'],
+  i8088: ['fan', 'ring', 'guns', 'spiral'],
+  m68000: ['guns', 'spiral', 'ring', 'fan'],
+  i80286: ['ring', 'spawn', 'spiral', 'fan'],
 };
 
-/* Frames the eye stays shut, opening, open and closing. The C64's cursor blinks faster. */
-const EYE = { normal: [100, 8, 160, 8], c64: [40, 0, 70, 0] };
+const EYE = { normal: [96, 8, 148, 8], mos6502: [84, 8, 154, 8] };
 
-/* How fast the boss bobs up and down, in radians a frame. */
-const BOB = 0.017;
+/* Centipede walking cadence across the right half of the arena, in radians a frame. */
+const WALK_Y = 0.022;
+const WALK_X = 0.014;
+const WALK_SPAN_X = 24;
 
 export class Boss {
   constructor(game, artwork) {
@@ -28,27 +30,28 @@ export class Boss {
     this.art = artwork;
     this.kind = game.st.info.kind;
     const body = artwork.body[0];
-    this.sprites = { body: sprite(body), core: artwork.core.map(sprite), segment: sprite(artwork.segment) };
+    this.sprites = { body: artwork.body.map((b) => sprite(b)), core: artwork.core.map((b) => canvasOf(b)) };
     this.w = body.w;
     this.h = body.h;
     this.x = game.width + 10;
     this.baseY = Math.round((PH - body.h) / 2);
-    this.sway = Math.max(0, Math.min(16, Math.floor((PH - 24 - body.h) / 2)));
+    this.sway = Math.max(0, Math.min(18, Math.floor((PH - 20 - body.h) / 2)));
     this.y = this.baseY;
     this.targetX = game.width - body.w - 4;
+    this.walkX = Math.min(WALK_SPAN_X, Math.max(0, Math.floor((this.targetX - 150) / 2)));
     this.hp = game.st.bossHp;
     this.max = this.hp;
     this.t = 0;
+    this.walkT = 0;
     this.phase = 'enter';
     this.eye = 0;
-    this.blink = EYE[this.kind === 'c64' ? 'c64' : 'normal'];
+    this.blink = game.st.info.blink ?? EYE[this.kind === 'mos6502' ? 'mos6502' : 'normal'];
+    this.patterns = game.st.info.patterns ?? PATTERNS[this.kind];
     this.flash = 0;
     this.pattern = 0;
     this.turn = 0;
     this.queue = [];
     this.dying = 0;
-    this.limbs = artwork.limbs.map((l) => ({ ...l, segs: Array.from({ length: l.length }, () => ({ x: 0, y: 0 })) }));
-    this.moveLimbs();
   }
 
   get alive() {
@@ -59,9 +62,24 @@ export class Boss {
     return this.phase === 'fight' && this.eye === 2;
   }
 
+  get frame() {
+    return Math.floor(this.walkT / 5) % this.art.body.length;
+  }
+
+  resize(width) {
+    this.targetX = width - this.w - 4;
+    this.walkX = Math.min(WALK_SPAN_X, Math.max(0, Math.floor((this.targetX - 150) / 2)));
+    if (this.phase === 'fight') {
+      this.x = this.targetX - Math.round((1 - Math.cos(this.t * WALK_X)) * (this.walkX / 2));
+    } else if (this.phase === 'dying') {
+      this.x = this.targetX;
+    }
+  }
+
   update() {
     const game = this.game;
     this.t++;
+    if (this.alive) this.walkT++;
     if (this.flash > 0) this.flash--;
     if (this.phase === 'enter') {
       this.x -= 0.75;
@@ -70,16 +88,16 @@ export class Boss {
         this.phase = 'fight';
         this.t = 0;
       }
-    }
-    if (this.alive) this.y = this.baseY + Math.round(Math.sin(this.t * BOB) * this.sway);
-    if (this.phase === 'fight') {
+    } else if (this.phase === 'fight') {
+      // Scuttle around the right side of the arena on its animated centipede legs.
+      this.x = this.targetX - Math.round((1 - Math.cos(this.t * WALK_X)) * (this.walkX / 2));
       const [shut, opening, open, closing] = this.blink;
       const c = this.t % (shut + opening + open + closing);
       this.eye = c < shut ? 0 : c < shut + opening ? 1 : c < shut + opening + open ? 2 : 1;
       if (c === shut + opening || (game.stageIndex >= 2 && c === shut + opening + (open >> 1))) this.attack();
       while (this.queue.length && this.queue[0].at <= this.t) this.queue.shift().fn();
     }
-    this.moveLimbs();
+    if (this.alive) this.y = this.baseY + Math.round(Math.sin(this.walkT * WALK_Y) * this.sway);
     if (this.phase === 'dying') {
       this.dying++;
       game.shake = Math.max(game.shake, 3);
@@ -98,27 +116,11 @@ export class Boss {
     }
   }
 
-  /* Limbs are chains of balls that sway, each link further out swinging a little wider. */
-  moveLimbs() {
-    for (const l of this.limbs) {
-      let x = this.x + l.x;
-      let y = this.y + l.y;
-      l.segs.forEach((s, i) => {
-        const a = l.angle + Math.sin(this.t * 0.03 + i * 0.5) * 0.3 * (1 + i * 0.15);
-        x += Math.cos(a) * 7;
-        y += Math.sin(a) * 7;
-        s.x = x;
-        s.y = y;
-      });
-    }
-  }
-
-  /* Starts the next attack in this kind's list; its shots go out over the next second or two. */
+  /* Starts the next attack in this stage's list; its shots go out over the next second or two. */
   attack() {
     const game = this.game;
-    const name = PATTERNS[this.kind][this.pattern++ % PATTERNS[this.kind].length];
+    const name = this.patterns[this.pattern++ % this.patterns.length];
     const speed = game.st.hard.bulletSpeed;
-    const glyph = this.kind === 'c64' ? () => pick([...'?SYNTAXERROR']) : () => null;
     const at = (delay, fn) => {
       this.queue.push({ at: this.t + delay, fn });
       this.queue.sort((a, b) => a.at - b.at);
@@ -132,10 +134,11 @@ export class Boss {
       return [this.x + g.x, this.y + g.y];
     };
     const towards = ([x, y]) => Math.atan2(game.player.y + 7 - y, game.player.x + 16 - x);
-    const fire = (o, angle, s) => game.shoot(o[0], o[1], angle, s, false, glyph());
+    const fire = (o, angle, s) => game.shoot(o[0], o[1], angle, s);
     if (name === 'fan') {
       for (let k = 0; k < 3; k++) {
         at(k * 20, () => {
+          if (!this.open) return;
           const o = core();
           for (let i = -2; i <= 2; i++) fire(o, towards(o) + i * 0.2, speed);
           game.sound.sfx('enemy');
@@ -146,6 +149,7 @@ export class Boss {
       const n = 10 + 2 * Math.min(3, game.stageIndex);
       for (let k = 0; k < (game.stageIndex >= 3 ? 3 : 2); k++) {
         at(k * 28, () => {
+          if (!this.open) return;
           const o = core();
           this.turn += 0.13;
           for (let i = 0; i < n; i++) fire(o, this.turn + (i / n) * Math.PI * 2, speed * 0.8);
@@ -163,6 +167,7 @@ export class Boss {
     } else if (name === 'spiral') {
       for (let k = 0; k < 18 + 4 * Math.min(2, game.stageIndex); k++) {
         at(k * 4, () => {
+          if (!this.open) return;
           const o = core();
           this.turn += 0.3;
           fire(o, this.turn, speed * 0.75);
@@ -181,17 +186,22 @@ export class Boss {
 
   coreBox() {
     const c = this.sprites.core[0];
-    return { x: this.x + this.art.coreAt.x, y: this.y + this.art.coreAt.y, w: c.w, h: c.h };
+    return { x: this.x + this.art.coreAt.x, y: this.y + this.art.coreAt.y, w: c.width, h: c.height };
   }
 
-  /* Where the eye will be `frames` from now as the boss bobs, and whether it will be open then:
-     where to aim a shot that takes that long to get there. */
+  /* Where the eye will be `frames` from now as the chip walks, and whether it will be open
+     then: where to aim a shot that takes that long to get there. */
   eyeIn(frames) {
     const c = this.coreBox();
     c.open = false;
     if (this.phase !== 'fight') return c;
-    const t = this.t + Math.round(frames);
-    c.y += Math.round(Math.sin(t * BOB) * this.sway) - (this.y - this.baseY);
+    const df = Math.round(frames);
+    const t = this.t + df;
+    const wt = this.walkT + df;
+    const fx = this.targetX - Math.round((1 - Math.cos(t * WALK_X)) * (this.walkX / 2));
+    const fy = this.baseY + Math.round(Math.sin(wt * WALK_Y) * this.sway);
+    c.x += fx - this.x;
+    c.y += fy - this.y;
     const [shut, opening, open, closing] = this.blink;
     const at = t % (shut + opening + open + closing);
     c.open = at >= shut + opening && at < shut + opening + open;
@@ -199,15 +209,11 @@ export class Boss {
   }
 
   solid(x, y) {
-    return this.art.body[0].get(Math.floor(x - this.x), Math.floor(y - this.y)) !== CLEAR;
+    return this.art.body[this.frame].get(Math.floor(x - this.x), Math.floor(y - this.y)) !== CLEAR;
   }
 
-  limbAt(x, y, r = 5) {
-    return this.limbs.some((l) => l.segs.some((s) => (x - s.x) ** 2 + (y - s.y) ** 2 < r * r));
-  }
-
-  /* A shot that reaches the boss: it hurts if it finds the open eye, and glances off anything
-     else. Returns whether the shot was stopped. */
+  /* A shot that reaches the boss: shots lined up with the eye fly across the chip's surface
+     to hit the eye directly (hurting it when open); shots outside the eye lane glance off. */
   hitByShot(s) {
     if (!this.alive) return false;
     const c = this.coreBox();
@@ -216,7 +222,9 @@ export class Boss {
       else this.glance(s.x, s.y);
       return true;
     }
-    if (this.solid(s.x, s.y) || this.limbAt(s.x, s.y)) {
+    // Let shots lined up with the eye travel over the intact left casing to reach the eye.
+    if (s.x < c.x - 2 && s.y >= c.y && s.y <= c.y + c.h) return false;
+    if (this.solid(s.x, s.y)) {
       this.glance(s.x, s.y);
       return true;
     }
@@ -235,13 +243,13 @@ export class Boss {
 
   /* Whether the ship, centred at (px, py), touches any part of the boss. */
   touches(px, py) {
-    if (this.phase === 'gone') return false;
+    if (!this.alive) return false;
     return [
       [px - 12, py],
       [px + 13, py],
       [px, py - 3],
       [px, py + 3],
-    ].some(([x, y]) => this.solid(x, y) || this.limbAt(x, y, 6));
+    ].some(([x, y]) => this.solid(x, y));
   }
 
   glance(x, y) {
@@ -276,16 +284,11 @@ export class Boss {
 
   draw(g) {
     if (this.phase === 'gone') return;
-    const { body, core, segment } = this.sprites;
-    for (const l of this.limbs) {
-      for (let i = l.segs.length - 1; i >= 0; i--) {
-        const s = l.segs[i];
-        g.drawImage(segment.img, Math.round(s.x - segment.w / 2), Math.round(s.y - segment.h / 2));
-      }
-    }
-    g.drawImage(this.flash > 0 ? body.flash : body.img, Math.round(this.x), Math.round(this.y));
+    const { body, core } = this.sprites;
+    const frame = body[this.frame];
+    g.drawImage(this.flash > 0 ? frame.flash : frame.img, Math.round(this.x), Math.round(this.y));
     const eye = core[this.phase === 'dying' ? 0 : this.eye];
-    g.drawImage(eye.img, Math.round(this.x + this.art.coreAt.x), Math.round(this.y + this.art.coreAt.y));
+    g.drawImage(eye, Math.round(this.x + this.art.coreAt.x), Math.round(this.y + this.art.coreAt.y));
   }
 
   /* Its name and what is left of it, across the top of the screen, just below the arena's

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-GB">
+  <id>{{ site_origin }}/blog</id>
+  <title>Zac Walker's blog</title>
+  <subtitle>Software, old computers and working with people.</subtitle>
+  <link rel="self" href="{{ site_origin }}/blog/atom.xml" type="application/atom+xml" />
+  <link rel="alternate" href="{{ site_origin }}/blog" type="text/html" />
+  <updated>{{ blog_updated }}</updated>
+  <author>
+    <name>Zac Walker</name>
+    <uri>{{ site_origin }}/</uri>
+  </author>
+  <rights>Copyright Zac Walker</rights>
+  {% for post, content in entries %}
+  <entry>
+    <id>{{ site_origin }}/blog#{{ post.slug }}</id>
+    <title>{{ post.title }}</title>
+    <link rel="alternate" href="{{ site_origin }}/blog#{{ post.slug }}" type="text/html" />
+    {% if post.original_url %}
+    <link rel="related" href="{{ post.original_url }}" type="text/html" />
+    {% endif %}
+    <published>{{ post.published }}</published>
+    <updated>{{ blog_updated }}</updated>
+    <category term="{{ post.topic }}" />
+    <summary>{{ post.summary }}</summary>
+    <content type="html" xml:base="{{ site_origin }}/blog">{{ content }}</content>
+  </entry>
+  {% endfor %}
+</feed>

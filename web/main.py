@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from datetime import date
 from pathlib import Path
+from typing import NotRequired, TypedDict
 from urllib.parse import urlsplit
 
 from flask import (
@@ -16,6 +18,11 @@ from flask import (
     send_from_directory,
 )
 from flask.typing import ResponseReturnValue
+from markupsafe import Markup, escape
+from pygments import lex
+from pygments.lexer import bygroups, inherit, using
+from pygments.lexers import CppLexer, NasmLexer, get_lexer_by_name
+from pygments.token import Comment, Keyword, Name, Number, Punctuation, String, Text
 
 app = Flask(__name__)
 
@@ -55,6 +62,79 @@ def _security_headers(response: Response) -> Response:
 
 # Canonical site origin used in absolute URLs (sitemap, canonical tags, OG, JSON-LD).
 SITE_ORIGIN = "https://zacwalk.com"
+
+
+class BlogImage(TypedDict):
+    filename: str
+    thumbnail: str
+    alt: str
+    width: int
+    height: int
+    caption: str
+
+
+class BlogPost(TypedDict):
+    slug: str
+    title: str
+    published: str
+    topic: str
+    summary: str
+    original_url: str | None
+    image: BlogImage | None
+    paragraphs: list[str]
+    sections: NotRequired[list[BlogSection]]
+
+
+class BlogCode(TypedDict):
+    filename: str
+    title: str
+    language: str
+    label: str
+    source: NotRequired[str]
+
+
+class BlogSection(TypedDict):
+    heading: str
+    paragraphs: list[str]
+    code: NotRequired[BlogCode]
+
+
+class MsvcCppLexer(CppLexer):
+    tokens = {
+        "keywords": [
+            (
+                r"(__asm|_asm)\b(\s*)(\{)",
+                bygroups(Keyword.Reserved, Text.Whitespace, Punctuation),
+                "msvc-asm",
+            ),
+            inherit,
+        ],
+        "msvc-asm": [
+            (r"/\*[\s\S]*?\*/", Comment.Multiline),
+            (r"//[^\n]*|;[^\n]*", Comment.Single),
+            (r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", String),
+            (r"\}", Punctuation, "#pop"),
+            (
+                r"""[^}/;"']+""",
+                using(NasmLexer, stripnl=False, ensurenl=False),
+            ),
+            (r".", Text),
+        ],
+    }
+
+
+_BLOG_UPDATED = "2026-12-09T15:35:16Z"
+_BLOG_POSTS: list[BlogPost] = sorted(
+    json.loads(Path(__file__).with_name("blog.json").read_text(encoding="utf-8")),
+    key=lambda post: post["published"],
+    reverse=True,
+)
+for _post in _BLOG_POSTS:
+    for _section in _post.get("sections", []):
+        if _code := _section.get("code"):
+            _code["source"] = (
+                Path(app.static_folder or "static") / "code" / _code["filename"]
+            ).read_text(encoding="utf-8")
 _CANONICAL_HOST = urlsplit(SITE_ORIGIN).hostname
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0"}
 
@@ -133,6 +213,87 @@ def index() -> str:
         "index.html",
         canonical_url=f"{SITE_ORIGIN}/",
     )
+
+
+@app.template_filter("blog_date")
+def blog_date(value: str) -> str:
+    return date.fromisoformat(value[:10]).strftime("%d %B %Y").lstrip("0")
+
+
+@app.template_filter("blog_text")
+def blog_text(post: BlogPost) -> str:
+    parts = [post["summary"]]
+    parts.extend(str(Markup(paragraph).striptags()) for paragraph in post["paragraphs"])
+    for section in post.get("sections", []):
+        parts.append(section["heading"])
+        parts.extend(
+            str(Markup(paragraph).striptags()) for paragraph in section["paragraphs"]
+        )
+        if code := section.get("code"):
+            assert "source" in code
+            parts.append(code["source"])
+    return "\n\n".join(parts)
+
+
+@app.template_filter("blog_highlight")
+def blog_highlight(code: BlogCode) -> Markup:
+    assert "source" in code
+    lexer = (
+        MsvcCppLexer(stripnl=False, ensurenl=False)
+        if code["language"] == "cpp"
+        else get_lexer_by_name(code["language"], stripnl=False, ensurenl=False)
+    )
+    token_classes = (
+        (Comment.PreprocFile, "token-string"),
+        (Comment.Preproc, "token-keyword"),
+        (Comment, "token-comment"),
+        (Keyword, "token-keyword"),
+        (String, "token-string"),
+        (Number, "token-number"),
+        (Name.Function, "token-function"),
+        (Name.Builtin, "token-register"),
+    )
+    parts: list[Markup] = []
+    for token, text in lex(code["source"], lexer):
+        css_class = next(
+            (name for parent, name in token_classes if token in parent), None
+        )
+        parts.append(
+            Markup('<span class="{}">{}</span>').format(css_class, text)
+            if css_class
+            else escape(text)
+        )
+    return Markup("").join(parts)
+
+
+@app.get("/blog")
+def blog() -> str:
+    return render_template(
+        "blog.html",
+        canonical_url=f"{SITE_ORIGIN}/blog",
+        posts=_BLOG_POSTS,
+        blog_updated=_BLOG_UPDATED,
+    )
+
+
+@app.get("/blog/atom.xml")
+def blog_atom() -> Response:
+    entries = [
+        (
+            post,
+            render_template(
+                "_blog_content.html",
+                post=post,
+                content_origin=SITE_ORIGIN,
+                feed=True,
+            ),
+        )
+        for post in _BLOG_POSTS
+    ]
+    xml = render_template("blog_atom.xml", entries=entries, blog_updated=_BLOG_UPDATED)
+    response = Response(xml, mimetype="application/atom+xml")
+    response.set_etag(hashlib.sha256(xml.encode("utf-8")).hexdigest())
+    return response.make_conditional(request)
 
 
 @app.get("/favicon.ico")
@@ -219,6 +380,11 @@ def sitemap_xml() -> Response:
             "loc": f"{SITE_ORIGIN}/",
             "changefreq": "weekly",
             "priority": "1.0",
+        },
+        {
+            "loc": f"{SITE_ORIGIN}/blog",
+            "changefreq": "monthly",
+            "priority": "0.8",
         },
     ]
     xml = render_template("sitemap.xml", pages=pages)

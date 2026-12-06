@@ -1,0 +1,16 @@
+<figure class="code-block" data-code-block>
+  <figcaption class="code-toolbar" id="{{ code_id }}-caption">
+    <span>{{ example.title }}<span class="code-language">{{ example.label }}</span></span>
+    <span class="code-actions">
+      <a href="{{ content_origin | default('') }}/static/code/{{ example.filename }}" download>Download source</a>
+      {% if not feed | default(false) %}
+      <button type="button" data-code-wrap aria-pressed="false" hidden>Wrap lines</button>
+      <button type="button" data-code-copy hidden>Copy code</button>
+      {% endif %}
+    </span>
+  </figcaption>
+  <pre tabindex="0" aria-labelledby="{{ code_id }}-caption"><code class="language-{{ example.language }}">{{ example | blog_highlight }}</code></pre>
+  {% if not feed | default(false) %}
+  <p class="code-status" role="status" data-code-status></p>
+  {% endif %}
+</figure>

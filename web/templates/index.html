@@ -13,6 +13,7 @@
   <meta name="theme-color" content="#111416" />
   <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="{{ canonical_url }}" />
+  <link rel="alternate" type="application/atom+xml" title="Zac Walker's blog" href="{{ site_origin }}/blog/atom.xml" />
   <link rel="icon" href="{{ url_for('static', filename='zacwalk-portrait.svg', v='face-3') }}" type="image/svg+xml" sizes="any" />
 
   <!-- Open Graph -->
@@ -41,10 +42,10 @@
     href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Share+Tech+Mono&family=Sixtyfour:SCAN@45&family=VT323&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='site-cards/identity-v1.css') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='reading/v1.css') }}" />
+  {{ site_menu.identity_css() }}
+  {{ site_menu.reading_css() }}
   {{ site_menu.assets() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='site-cards/v5.css') }}" />
+  {{ site_menu.cards_css() }}
   <link rel="preload" as="image" href="/static/images/zac.webp" fetchpriority="high" />
   <!-- Once the page has loaded, the game plays itself behind the portrait; PRESS START plays it. -->
   <script type="module" src="/game/{{ game_version }}/boot.js"></script>
@@ -105,7 +106,8 @@
                   ("Diffractor", "https://diffractor.com/"),
                   ("64Ready", "https://64ready.com/"),
                   ("Alpha Galactica", "https://alphagalactica.com/"),
-                  ("OldThinkPad", "https://oldthinkpad.com/")] %}
+                  ("OldThinkPad", "https://oldthinkpad.com/"),
+                  ("Rethinkify", "https://rethinkify.com/")] %}
             {
               "@type": "ListItem",
               "position": {{ loop.index }},
@@ -130,13 +132,14 @@
   <div class="page-shell">
     <nav class="topbar" aria-label="Sections">
       <div class="topbar-inner">
-        <a class="topbar-home" href="#top">ZacWalk</a>
+        <h1 class="topbar-brand"><a class="topbar-home" href="#top">ZacWalk<span class="visually-hidden"> — Zac Walker</span></a></h1>
         {% call site_menu.navigation() %}
         <ul class="topbar-links">
           <li><a href="#sites">Sites</a></li>
           <li><a href="#projects">Projects</a></li>
           <li><a href="#about">Work</a></li>
           <li><a href="#education">Education</a></li>
+          <li><a href="/blog">Blog</a></li>
         </ul>
         {% endcall %}
       </div>
@@ -163,15 +166,11 @@ STATUS   STILL LEARNING</pre>
         <button class="demo-motion" type="button" data-demo-motion hidden>Pause demo</button>
       </div>
       <div class="hero-text">
-        <h1>ZacWalk</h1>
+        <p class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</p>
         <p class="eyebrow">Learn, unlearn, relearn —
-          <a href="https://en.wikipedia.org/wiki/Alvin_Toffler" target="_blank" rel="noopener">Alvin Toffler</a>
+          <a href="https://en.wikipedia.org/wiki/Alvin_Toffler" target="_blank" rel="noopener"
+            title="Alvin Toffler">AT</a>
         </p>
-        <div class="hero-intro">
-          <p class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</p>
-          <p class="summary">I learned to program on a Commodore 64. Here you can try my emulator,
-            browse the photo software I&rsquo;ve been writing since 1998, and see what else I build.</p>
-        </div>
         <nav class="social" aria-label="Portfolio and profiles">
           <a class="hero-hint" href="#sites">Explore my sites <span aria-hidden="true">&darr;</span></a>
           <span class="profile-links">
@@ -204,10 +203,10 @@ STATUS   STILL LEARNING</pre>
         <nav class="theme-nav" aria-label="Project themes">
           <ol>
             <li><a href="#theme-photos"><span class="theme-num">01</span> Photos</a></li>
-            <li><a href="#theme-ai"><span class="theme-num">02</span> AI &amp; ML</a></li>
-            <li><a href="#theme-markets"><span class="theme-num">03</span> Markets</a></li>
-            <li><a href="#theme-compilers"><span class="theme-num">04</span> Compilers</a></li>
-            <li><a href="#theme-win32"><span class="theme-num">05</span> Win32</a></li>
+            <li><a href="#theme-win32"><span class="theme-num">02</span> Desktop</a></li>
+            <li><a href="#theme-compilers"><span class="theme-num">03</span> Compilers</a></li>
+            <li><a href="#theme-ai"><span class="theme-num">04</span> AI &amp; ML</a></li>
+            <li><a href="#theme-markets"><span class="theme-num">05</span> Markets</a></li>
           </ol>
         </nav>
         <section class="theme" id="theme-photos" aria-labelledby="theme-photos-heading">
@@ -216,101 +215,178 @@ STATUS   STILL LEARNING</pre>
             <h3 id="theme-photos-heading">Photos &amp; video</h3>
           </header>
           <div class="theme-body">
-            <figure class="theme-shot">
-              <div class="theme-shot-screen">
-                <img src="/static/images/diffractor-screenshot.webp" alt="Diffractor browsing a photo library"
-                  width="1415" height="874" loading="lazy" decoding="async" />
+            <figure class="theme-shot theme-shot-stack">
+              <div class="shot-stack">
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-diffractor-v2.webp" alt="Diffractor browsing a photo and video library"
+                      width="900" height="556" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">Diffractor</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-imagewalker-30.webp" alt="ImageWalker 3.0 20th anniversary edition"
+                      width="900" height="562" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">ImageWalker 3.0</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-imagewalker-10.webp" alt="ImageWalker 1.0 from 1998"
+                      width="900" height="471" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">ImageWalker 1.0 · 1998</span>
+                </div>
               </div>
-              <figcaption>Diffractor browsing a photo library.</figcaption>
+              <figcaption>Diffractor alongside ImageWalker 3.0 and the 1998 original.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
-              <p>In 1998 I wrote ArtMate, a tiny thumbnail browser for my photos. I wanted to see what was in a folder
-                without waiting for each file to open. ArtMate grew into
-                <a href="https://imagewalker.com" target="_blank" rel="noopener">ImageWalker</a>, and then into
+              <p>In 1998 I wrote <a href="https://imagewalker.com" target="_blank" rel="noopener">ImageWalker</a>, a
+                thumbnail browser and image viewer. I have been trying to organise my photos ever since.
+                In the 2000s it was downloaded more than two million times, and it later grew into
                 <a href="https://diffractor.com/" target="_blank" rel="noopener">Diffractor</a>.</p>
-              <p>Diffractor reads RAW files, plots geotagged photos on a map and spots duplicates even after resizing
-                or re-encoding. It runs locally and is free and <a href="https://github.com/ZacWalk/diffractor" target="_blank"
-                  rel="noopener">open source</a>.</p>
-              <p>I have also brought <a href="https://github.com/ZacWalk/imagewalker" target="_blank"
-                  rel="noopener">imagewalker</a> back to modern Windows. The collection brings the earlier editions
-                together with version 3.0. It shares <a href="https://github.com/ZacWalk/libfiles" target="_blank"
-                  rel="noopener">libfiles</a> with Diffractor: one C++20 library for media formats and metadata, so a
-                format fix lands in both.</p>
+              <p>Diffractor is a sophisticated app that can find faces locally, plot geotagged photos on a globe and
+                spot duplicates even after resizing or re-encoding. It runs locally on Windows and Linux and is free and
+                <a href="https://github.com/ZacWalk/diffractor" target="_blank" rel="noopener">open source</a>.</p>
+              <p>In 2026 I made a 20th anniversary edition of
+                <a href="https://github.com/ZacWalk/imagewalker" target="_blank" rel="noopener">imagewalker</a>,
+                bringing the earlier releases back to modern Windows alongside version 3.0. Diffractor and
+                ImageWalker both use my
+                <a href="https://github.com/ZacWalk/libfiles" target="_blank" rel="noopener">libfiles</a> — a
+                library for media formats and metadata, so a format fix lands in both. Diffractor uses my
+                <a href="https://github.com/ZacWalk/libmug" target="_blank" rel="noopener">libmug</a> for on-device
+                face detection and recognition.</p>
             </div>
           </div>
         </section>
-        <section class="theme" id="theme-ai" aria-labelledby="theme-ai-heading">
+        <section class="theme" id="theme-win32" aria-labelledby="theme-win32-heading">
           <header class="theme-head" data-reading="head">
             <p class="theme-num" aria-hidden="true">02/05</p>
-            <h3 id="theme-ai-heading">AI &amp; machine learning</h3>
+            <h3 id="theme-win32-heading">Desktop apps</h3>
           </header>
           <div class="theme-body">
-            <figure class="theme-shot">
-              <div class="theme-shot-screen">
-                <img src="/static/images/low-ban.webp"
-                  alt="low-ban showing a 500 kbit/s webcam feed next to an 11 kbit/s version with face landmarks drawn on"
-                  width="1200" height="559" loading="lazy" decoding="async" />
+            <figure class="theme-shot theme-shot-stack">
+              <div class="shot-stack">
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-dde-v1.webp" alt="dde code editor with build output beside the code"
+                      width="900" height="562" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">dde</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-potato-v1.webp" alt="potato browser rendering Wikipedia"
+                      width="900" height="605" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">potato</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-fast-draw-v1.webp" alt="fast-draw vector diagram editor"
+                      width="900" height="562" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">fast-draw</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-zpilot-v1.webp" alt="zpilot cave flyer game"
+                      width="900" height="506" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">zpilot</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-stuntcarracer-v1.webp" alt="Stunt Car Racer software-rendered port"
+                      width="800" height="600" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">stuntcarracer</span>
+                </div>
               </div>
-              <figcaption>The same webcam frame at 500 kbit/s and at 11 kbit/s with facial landmarks.</figcaption>
+              <figcaption>dde, potato, fast-draw, zpilot and Stunt Car Racer.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
-              <p>At a Skype hackathon around 2015, I tried to make a video call work over 2G at about 10 kbit/s.
-                The picture was a blur, but <a href="https://github.com/ZacWalk/low-ban" target="_blank"
-                  rel="noopener">low-ban</a> could send the outlines of a face alongside it. You could still tell
-                when someone smiled. I use the same webcam frames to compare a learned autoencoder with a
-                conventional codec.</p>
-              <p>Having been a compiler engineer for a while, I also wondered how far I could get running an LLM on
-                an ordinary CPU. <a href="https://github.com/ZacWalk/nncpu" target="_blank" rel="noopener">nncpu</a>
-                is where that led: a Rust library and command-line app, ported from my earlier C++ implementation.
-                It runs GGUF models such as Gemma, Llama and Qwen with quantised weights and AVX2/FMA kernels.
-                You can chat with it, use tool calls and embeddings, or put it in your own app. No graphics card,
-                cloud account or Python, and nothing you type leaves your machine.</p>
-            </div>
-          </div>
-        </section>
-        <section class="theme" id="theme-markets" aria-labelledby="theme-markets-heading">
-          <header class="theme-head" data-reading="head">
-            <p class="theme-num" aria-hidden="true">03/05</p>
-            <h3 id="theme-markets-heading">Markets &amp; money</h3>
-          </header>
-          <div class="theme-body">
-            <figure class="theme-shot">
-              <div class="theme-shot-screen">
-                <img src="/static/images/trade-rl.webp"
-                  alt="trade-rl's viewer showing price bars, a DQN agent's positions and its equity curve"
-                  width="1200" height="771" loading="lazy" decoding="async" />
-              </div>
-              <figcaption>trade-rl: a DQN run on six months of ETHUSDT one-minute bars.</figcaption>
-            </figure>
-            <div class="theme-story" data-reading="panel">
-              <p>I worked at Merrill Lynch in 2007. I invest in technology stocks and publish the research I use at
-                <a href="https://alphagalactica.com" target="_blank" rel="noopener">Alpha Galactica</a>.
-                It&rsquo;s my own reading of the market, not financial advice.</p>
-              <p>To experiment with reinforcement learning, I built
-                <a href="https://github.com/ZacWalk/trade-rl" target="_blank" rel="noopener">trade-rl</a>, an offline
-                research bench written in Rust. An agent picks short, flat or long after each bar closes, and
-                walk-forward experiments compare it with baselines and controls. The trading costs are part of the
-                score, not a footnote.</p>
-              <p>Underneath it is <a href="https://github.com/ZacWalk/trade-db" target="_blank"
-                  rel="noopener">trade-db</a>, my embedded market-data database, also in Rust. Ticks, quotes and
-                candles live in one crash-safe file, with zero-copy scans and readers that can keep going alongside
-                a writer. It also has as-of lookups, so a backtest can ask what was known at the time rather than
-                accidentally borrowing tomorrow's answer.</p>
+              <section>
+                <h4>libdesktop</h4>
+                <p>Win32 dominated the first 10 years of my career. For my own desktop apps I built
+                  <a href="https://github.com/ZacWalk/libdesktop" target="_blank" rel="noopener">libdesktop</a>,
+                  a C++ platform, 2D rendering and UI library for Windows and Linux. It handles windows, input, layout, controls and drawing in one small static
+                  library, and now sits under Diffractor, ImageWalker 3.0 and other apps.</p>                
+                <p><a href="https://github.com/ZacWalk/potato" target="_blank" rel="noopener">potato</a> is the
+                  browser I wrote to learn CSS. Its HTML and CSS engine became a reusable library, libwebvis.
+                  <a href="https://github.com/ZacWalk/fast-draw" target="_blank" rel="noopener">fast-draw</a>
+                  is a small vector drawing app for architecture diagrams and quick sketches.</p>
+                <p>libdesktop is also flexible enough for simple game development.
+                  <a href="https://github.com/ZacWalk/zpilot" target="_blank" rel="noopener">zpilot</a> began in
+                  1995 as a Turbo C++ game for DOS, where you fly through caves hauling an orb on a swinging chain.
+                  My port of <a href="https://github.com/ZacWalk/stuntcarracer" target="_blank"
+                    rel="noopener">Stunt Car Racer</a>, which I loved on my C64, keeps its own 3D pipeline and
+                  draws through libdesktop.</p>
+                <p>On the utility side, I wrote
+                  <a href="https://github.com/ZacWalk/sys-mate" target="_blank" rel="noopener">sys-mate</a>, which
+                  shows live performance charts, processes, network connections and windows.</p>
+                <p>My London neighbour, a Swedish furniture designer, had the idea for
+                  <a href="https://github.com/ZacWalk/ergo-active" target="_blank" rel="noopener">ergo-active</a>.
+                  It reminds you to take a break when you&rsquo;ve been at the computer too long.</p>
+              </section>
+              <section>
+                <h4>My build system</h4>
+                <p>My C++ code builds with CMake, driven by my own PowerShell build tool
+                  <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a>.</p>
+                <p>I also have a minimal code editor for it,
+                  <a href="https://github.com/ZacWalk/dde" target="_blank" rel="noopener">dde</a>.
+                  It can build, test and run a project.</p>
+              </section>
+              <section>
+                <h4>Working on Electron</h4>
+                <p>I have always been fascinated by different ways to make desktop apps. I led a team that
+                  contributed a lot to Electron, which is used by many Microsoft products. Several of my
+                  contributions from those days still exist: I
+                  <a href="https://github.com/electron/electron/pull/13463" target="_blank" rel="noopener">removed
+                    Electron's WTL file dialogs</a>,
+                  <a href="https://github.com/electron/electron/pull/13914" target="_blank" rel="noopener">extended its
+                    tracing</a> and patched a Chromium build check, complete with a
+                  <a href="https://github.com/electron/electron/blob/main/patches/chromium/ignore_rc_check.patch"
+                    target="_blank" rel="noopener">FIXME</a>.</p>
+                <p>I also wrote <a href="https://github.com/ZacWalk/electron-bench" target="_blank" rel="noopener">electron-bench</a>
+                  to compare ways of passing messages between processes. They had similar latency but differed by more
+                  than a factor of 60 in main-process CPU use.</p>
+              </section>
             </div>
           </div>
         </section>
         <section class="theme" id="theme-compilers" aria-labelledby="theme-compilers-heading">
           <header class="theme-head" data-reading="head">
-            <p class="theme-num" aria-hidden="true">04/05</p>
+            <p class="theme-num" aria-hidden="true">03/05</p>
             <h3 id="theme-compilers-heading">Compilers &amp; emulators</h3>
           </header>
           <div class="theme-body">
-            <figure class="theme-shot">
-              <div class="theme-shot-screen">
-                <img src="/static/images/lib8bit.webp" alt="lib8bit's Windows host running a Commodore 64 BASIC demo"
-                  width="1200" height="750" loading="lazy" decoding="async" />
+            <figure class="theme-shot theme-shot-stack">
+              <div class="shot-stack">
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-lib64-v1.webp" alt="lib64 running Commando on a Commodore 64"
+                      width="776" height="586" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">lib64</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-libdos-v1.webp" alt="libdos running Battle Chess in VGA mode"
+                      width="900" height="782" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">libdos</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-64ready-v1.webp" alt="64Ready Commodore 64 emulator in the browser"
+                      width="900" height="517" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">64Ready</span>
+                </div>
               </div>
-              <figcaption>lib8bit, my C64 emulator, running a BASIC demo.</figcaption>
+              <figcaption>lib64 playing Commando, libdos playing Battle Chess, and 64Ready in the browser.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
               <section>
@@ -318,25 +394,28 @@ STATUS   STILL LEARNING</pre>
                 <p>What I love about the Commodore 64 is that you can follow a program all the way down to the chips.
                   In <a href="https://64ready.com" target="_blank" rel="noopener">64Ready</a> you can type BASIC into
                   a live machine, single-step 6502 assembly, or watch the bus traffic as it boots.
-                  <a href="https://github.com/ZacWalk/lib8bit" target="_blank" rel="noopener">lib8bit</a> is my
-                  embeddable C++20 C64 emulator, with a small Windows host.</p>
-                <p>When Microsoft open-sourced MS-DOS 4.0, I wanted to build it with the original 16-bit tools.
-                  I wrote <a href="https://github.com/ZacWalk/libdos" target="_blank" rel="noopener">libdos</a>,
-                  a DOS emulator library with its own 16-bit C compiler. Its demu runner builds and boots
-                  <a href="https://github.com/ZacWalk/dos4z" target="_blank" rel="noopener">dos4z</a>, a version of
-                  DOS 4.0 with bug fixes and support for larger disks. My IBM 5150 can boot it from a CompactFlash adapter.</p>
+                  <a href="https://github.com/ZacWalk/lib64" target="_blank" rel="noopener">lib64</a> is my
+                  embeddable C++ C64 emulator, with a small desktop host for Windows and Linux.</p>
+                <p>When Microsoft open-sourced MS-DOS 4.0, I wanted to extend it with bug fixes and larger disk
+                  support for my IBM 5150. I wrote
+                  <a href="https://github.com/ZacWalk/libdos" target="_blank" rel="noopener">libdos</a>, a minimal
+                  DOS emulator library, to help build it and make a bootable image. I called my patched version of
+                  DOS 4.0 <a href="https://github.com/ZacWalk/dos4z" target="_blank" rel="noopener">dos4z</a>.
+                  It works great on my 5150.</p>
               </section>
               <section>
-                <h4>Building tools for Windows on Arm</h4>
+                <h4>Compilers &amp; optimisation</h4>
                 <p>In 2022 I wrote the proposal for Microsoft to back a
                   <a href="https://gcc.gnu.org/gcc-15/changes.html#aarch64" target="_blank" rel="noopener">GNU
                     toolchain for Windows on Arm</a>. I then worked with Linaro's compiler team and other
                   open-source contributors to <a href="https://github.com/gcc-mirror/gcc/commits?author=ZacWalk"
                     target="_blank" rel="noopener">add the target to GCC</a>.</p>
-                <p>I also taught low-level optimisation at Microsoft.
-                  <a href="https://github.com/ZacWalk/vector-experiments" target="_blank"
-                    rel="noopener">vector-experiments</a> grew out of that course. In its 64-byte distance
-                  benchmark, hand-written AVX2 runs about 34 times as fast as the scalar MSVC build.</p>
+                <p><a href="https://github.com/ZacWalk/vector-experiments" target="_blank"
+                    rel="noopener">vector-experiments</a> was part of SIMD training I gave at Microsoft. In its
+                  64-byte distance benchmark, hand-written AVX2 runs about 34 times as fast as the scalar MSVC build.</p>
+                <p><a href="https://github.com/ZacWalk/ddc" target="_blank" rel="noopener">ddc</a> is my own
+                  e-graph optimising C compiler, written in C, producing native Windows x86-64 executables and
+                  16-bit DOS programs.</p>
               </section>
               <section>
                 <h4>Rust on Windows</h4>
@@ -350,61 +429,71 @@ STATUS   STILL LEARNING</pre>
             </div>
           </div>
         </section>
-        <section class="theme" id="theme-win32" aria-labelledby="theme-win32-heading">
+        <section class="theme" id="theme-ai" aria-labelledby="theme-ai-heading">
+          <header class="theme-head" data-reading="head">
+            <p class="theme-num" aria-hidden="true">04/05</p>
+            <h3 id="theme-ai-heading">AI &amp; machine learning</h3>
+          </header>
+          <div class="theme-body">
+            <figure class="theme-shot theme-shot-stack">
+              <div class="shot-stack">
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/low-ban.webp"
+                      alt="low-ban showing a 500 kbit/s webcam feed next to an 11 kbit/s version with face landmarks drawn on"
+                      width="1200" height="559" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">low-ban</span>
+                </div>
+                <div class="shot-card" tabindex="0">
+                  <div class="theme-shot-screen">
+                    <img src="/static/images/shot-nncpu-v1.webp"
+                      alt="nncpu running a local language model on a CPU in the terminal"
+                      width="900" height="453" loading="lazy" decoding="async" />
+                  </div>
+                  <span class="shot-label">nncpu</span>
+                </div>
+              </div>
+              <figcaption>low-ban at 11 kbit/s with facial landmarks, and nncpu running a GGUF model on CPU.</figcaption>
+            </figure>
+            <div class="theme-story" data-reading="panel">
+              <p>At a Skype hackathon around 2015, I tried to make a video call work over 2G at about 10 kbit/s.
+                The picture was a blur, but <a href="https://github.com/ZacWalk/low-ban" target="_blank"
+                  rel="noopener">low-ban</a> could send the outlines of a face alongside it. You could still tell
+                when someone smiled. I use the same webcam frames to compare a learned autoencoder with a
+                conventional codec.</p>
+              <p>Having been a compiler engineer for a while, I also wondered how far I could get running an LLM on
+                an ordinary CPU. <a href="https://github.com/ZacWalk/nncpu" target="_blank" rel="noopener">nncpu</a>
+                is where that led: a Rust library and command-line app, ported from my earlier C++ implementation.
+                It runs GGUF models such as Gemma, Llama and Qwen with quantised weights and AVX2/FMA kernels.
+                You can chat with it, use tool calls and embeddings, or put it in your own app. It runs locally
+                without a GPU, cloud account or Python, so nothing you type leaves your machine.</p>
+            </div>
+          </div>
+        </section>
+        <section class="theme" id="theme-markets" aria-labelledby="theme-markets-heading">
           <header class="theme-head" data-reading="head">
             <p class="theme-num" aria-hidden="true">05/05</p>
-            <h3 id="theme-win32-heading">Win32 apps</h3>
+            <h3 id="theme-markets-heading">Markets &amp; money</h3>
           </header>
           <div class="theme-body">
             <figure class="theme-shot">
               <div class="theme-shot-screen">
-                <img src="/static/images/win32-apps.webp"
-                  alt="Four of my apps: the dde editor, the potato browser, sys-mate and ergo-active"
-                  width="1200" height="750" loading="lazy" decoding="async" />
+                <img src="/static/images/shot-alphagalactica-v1.webp"
+                  alt="Alpha Galactica technology stock research home page"
+                  width="900" height="562" loading="lazy" decoding="async" />
               </div>
-              <figcaption>dde, potato, sys-mate and ergo-active, on a Windows 95 teal
-                desktop.</figcaption>
+              <figcaption>Alpha Galactica, my technology equity research and market themes site.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
-              <section>
-                <h4>Desktop utilities</h4>
-                <p>I grew up with Win32, when an app could be one small, fast .exe. Around 2000 my employer still
-                  supported Windows 95. I wanted a better task manager, so I wrote
-                  <a href="https://github.com/ZacWalk/sys-mate" target="_blank" rel="noopener">sys-mate</a>.
-                  It shows live performance charts, processes, network connections and windows.</p>
-                <p>Around the same time, my London neighbour, a Swedish furniture designer, helped me write
-                  <a href="https://github.com/ZacWalk/ergo-active" target="_blank" rel="noopener">ergo-active</a>.
-                  It reminds you to take a break when you&rsquo;ve been at the computer too long.</p>
-              </section>
-              <section>
-                <h4>Working on Electron</h4>
-                <p>The Teams desktop app ran on Electron. I
-                  <a href="https://github.com/electron/electron/pull/13463" target="_blank" rel="noopener">swapped
-                    Electron's WTL file dialogs for plain Win32</a> and
-                  <a href="https://github.com/electron/electron/pull/13914" target="_blank" rel="noopener">extended its
-                    tracing</a> so we could see where the memory went. In 2018 I also patched a Chromium build check,
-                  complete with a <a href="https://github.com/electron/electron/blob/main/patches/chromium/ignore_rc_check.patch"
-                    target="_blank" rel="noopener">FIXME</a>.</p>
-                <p>I wrote <a href="https://github.com/ZacWalk/electron-bench" target="_blank" rel="noopener">electron-bench</a>
-                  to compare ways of passing messages between processes. They had similar latency but differed by more
-                  than a factor of 60 in main-process CPU use.</p>
-              </section>
-              <section>
-                <h4>My own tools and games</h4>
-                <p>My editor, browser and Diffractor share a C++20 UI library,
-                  <a href="https://github.com/ZacWalk/libdesktop" target="_blank" rel="noopener">libdesktop</a>,
-                  and a PowerShell build tool, <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a>.
-                  In my editor, <a href="https://github.com/ZacWalk/dde" target="_blank" rel="noopener">dde</a>,
-                  I can build, test and run a project from the keyboard, with the output beside the code.</p>
-                <p><a href="https://github.com/ZacWalk/potato" target="_blank" rel="noopener">potato</a> is the
-                  browser I wrote to learn CSS. Its HTML and CSS engine became a reusable library, libwebvis.
-                  <a href="https://github.com/ZacWalk/fast-draw" target="_blank" rel="noopener">fast-draw</a>
-                  is for vector diagrams and quick sketches, with its own anti-aliased software renderer.</p>
-                <p><a href="https://github.com/ZacWalk/zpilot" target="_blank" rel="noopener">zpilot</a> began in
-                  1995 as a Turbo C++ game for DOS. In the Windows version you fly through caves hauling an orb on a
-                  swinging chain. My port of <a href="https://github.com/ZacWalk/stuntcarracer" target="_blank"
-                    rel="noopener">Stunt Car Racer</a>, which I loved on my C64, draws the whole race in software.</p>
-              </section>
+              <p>I worked in technology at investment banks before moving to big tech, and I still build tools for
+                my own investing research. I put those notes online at
+                <a href="https://alphagalactica.com" target="_blank" rel="noopener">Alpha Galactica</a> in case
+                they&rsquo;re useful to anyone else.</p>
+              <p>I use it to follow a few long-running tech themes — AI compute, power and minerals, robotics, and
+                how software businesses are adapting — and see how they hold up across market cycles. Each day it
+                scores the companies I track against their own valuation history, cash flow and price trend,
+                alongside a daily market brief and a Saturday weekly wrap.</p>
             </div>
           </div>
         </section>
@@ -446,7 +535,7 @@ STATUS   STILL LEARNING</pre>
               <li class="entry">
                 <div class="entry-year">2022</div>
                 <div class="entry-body">
-                  <h4>Improved Windows-on-Arm for developers.</h4>
+                  <h4>Improved Windows-on-Arm for developers</h4>
                   <p>Wrote the Windows-on-Arm64 backend for the <a href="https://github.com/gcc-mirror/gcc/commits?author=ZacWalk"
                       target="_blank" rel="noopener">GNU toolchain</a>, working closely with the upstream and
                     downstream open-source compiler communities as a member developer on Linaro's compiler team. Along
@@ -458,28 +547,28 @@ STATUS   STILL LEARNING</pre>
               <li class="entry">
                 <div class="entry-year">2020</div>
                 <div class="entry-body">
-                  <h4>Sabbatical in Australia.</h4>
+                  <h4>Sabbatical in Australia</h4>
                 </div>
               </li>
 
               <li class="entry">
                 <div class="entry-year">2018</div>
                 <div class="entry-body">
-                  <h4>Led the Teams Desktop Development Team in Prague.</h4>
-                  <p>Owned the native desktop code in Microsoft Teams — Windows, Mac and Linux — the infrastructure
-                    behind over 200 million active users. I worked with more than 20 separate teams to enable
-                    platform-specific features, and led hardware video rendering in an internal fork of Chromium across
-                    CPU/GPU, Direct3D and OpenGL. I took desktop reliability from 99.9 to 99.99 by setting up a native
-                    crash SWAT team, and led Teams for Linux — the first Linux application in Microsoft Office. I also
-                    led Microsoft's engagement with the Electron open-source community, regularly attending events and
-                    joining the Electron administration board.</p>
+                  <h4>Led the Teams Desktop Development Team in Prague</h4>
+                  <p>I owned the native desktop code in Microsoft Teams across Windows, Mac and Linux — the layer
+                    underneath more than 200 million active users. I worked with over 20 teams on platform features
+                    and led hardware video rendering in an internal fork of Chromium across CPU/GPU, Direct3D and
+                    OpenGL. I lifted desktop reliability from 99.9% to 99.99% by putting together a dedicated team
+                    to chase down native crashes, and led Teams for Linux — the first Linux app in Microsoft Office.
+                    I also looked after Microsoft&rsquo;s involvement with the Electron community, speaking at events
+                    and sitting on the Electron administration board.</p>
                 </div>
               </li>
 
               <li class="entry">
                 <div class="entry-year">2015</div>
                 <div class="entry-body">
-                  <h4>Led development and optimisation of Skype user-data backend services.</h4>
+                  <h4>Led development and optimisation of Skype user-data backend services</h4>
                   <p>Debian/C++ and Azure/C#, running at 50k TPS and serving hundreds of millions of users.</p>
                 </div>
               </li>
@@ -576,6 +665,7 @@ STATUS   STILL LEARNING</pre>
             <p>READY.</p>
           </div>
           <nav class="c64-links" aria-label="Footer">
+            <p><span aria-hidden="true">LOAD"</span><a href="/blog">Blog</a><span aria-hidden="true">",8</span></p>
             <p><span aria-hidden="true">LOAD"</span><a href="https://github.com/ZacWalk" rel="me noopener"
                 target="_blank">GitHub</a><span aria-hidden="true">",8</span></p>
             <p><span aria-hidden="true">LOAD"</span><a href="https://www.linkedin.com/in/zacwalker/"

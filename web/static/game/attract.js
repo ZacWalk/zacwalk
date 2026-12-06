@@ -50,7 +50,7 @@ export function attract(scene) {
   let running = false;
   let raf = 0;
   let timer = 0;
-  let last = 0;
+  let last = null;
   let owed = 0;
 
   const draw = () => game.renderLayers(world.g, action.g);
@@ -71,37 +71,61 @@ export function attract(scene) {
         g.imageSmoothingEnabled = false;
       }
       if (game) {
-        game.width = width;
+        game.resize(width);
         draw();
       }
     }
     band.style.width = `${(width * k) / dpr}px`;
     band.style.height = `${(PH * k) / dpr}px`;
     const at = band.getBoundingClientRect();
-    const scale = width / at.width;
-    pilot.cover = [...scene.querySelectorAll('[data-covers-game]')]
-      .map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width && r.height)
-      .map((r) => [(r.left - at.left) * scale, (r.top - at.top) * scale, (r.right - at.left) * scale, (r.bottom - at.top) * scale]);
+    if (at.width > 0) {
+      const scale = width / at.width;
+      pilot.cover = [...scene.querySelectorAll('[data-covers-game]')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width && r.height)
+        .map((r) => [(r.left - at.left) * scale, (r.top - at.top) * scale, (r.right - at.left) * scale, (r.bottom - at.top) * scale]);
+    }
   };
 
+  let errors = 0;
   const frame = (now) => {
-    owed += Math.min(100, now - last);
-    last = now;
-    while (owed >= STEP) {
-      game.update();
-      owed -= STEP;
+    if (!running) return;
+    if (last === null) {
+      last = now;
+    } else {
+      owed += Math.max(0, Math.min(100, now - last));
+      last = now;
     }
-    draw();
-    timer = setTimeout(() => (raf = requestAnimationFrame(frame)), DRAW_GAP);
+    try {
+      let stepped = false;
+      while (owed >= STEP) {
+        game.update();
+        owed -= STEP;
+        stepped = true;
+      }
+      if (stepped) draw();
+      errors = 0;
+    } catch (err) {
+      console.error(err);
+      owed = 0;
+      if (++errors >= 5) {
+        held = true;
+        run();
+        return;
+      }
+    }
+    timer = setTimeout(() => {
+      if (running) raf = requestAnimationFrame(frame);
+    }, DRAW_GAP);
   };
 
   const run = () => {
-    const go = inView && !held && !readerPaused && !calm.matches;
+    const go = inView && !held && !readerPaused && !calm.matches && !document.hidden;
     if (go === running) return;
     running = go;
     if (go) {
-      last = performance.now();
+      last = null;
+      owed = 0;
       raf = requestAnimationFrame(frame);
     } else {
       cancelAnimationFrame(raf);
@@ -117,6 +141,7 @@ export function attract(scene) {
   band.classList.add('is-on');
 
   window.addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', run);
   const motionButton = scene.querySelector('[data-demo-motion]');
   const syncMotion = () => {
     if (motionButton) {

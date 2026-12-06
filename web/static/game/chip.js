@@ -337,56 +337,72 @@ class Song {
   }
 }
 
+/* Keys of the five SID stage tunes (E, D, F, C, G minor) and the boss (E minor), so jingles
+   resolve in the same dark minor key as the music that just played. */
+const STAGE_KEYS = [4, 2, 5, 0, 7];
+const BOSS_KEY = 4;
+
 /* The short tunes: get ready, stage clear and game over. They play once. */
-export function compose(kind, seed) {
+export function compose(kind, seed, stage = null) {
   const r = rng(seed);
-  const key = r.int(0, 11);
+  const key =
+    kind === 'clear'
+      ? BOSS_KEY
+      : stage === 5
+        ? BOSS_KEY
+        : stage !== null
+          ? STAGE_KEYS[stage % STAGE_KEYS.length]
+          : r.int(0, 11);
   if (kind === 'ready') {
     const song = new Song(5);
     song.bars = 2;
-    const tonic = 60 + key;
-    [-7, -5, -3, 0, 2, 4, 7].forEach((deg, i) => song.note('lead', i * 2, tonic + semis(SCALES.aeolian, deg), 'lead'));
+    const tonic = 48 + key;
+    [0, 2, 4, 7, 9, 11, 14].forEach((deg, i) => song.note('lead', i * 2, tonic + semis(SCALES.aeolian, deg), 'lead'));
     song.off('lead', 31);
-    song.pattern('arp', 0, 'A---A---A---A---', { A: [55 + ((key + 5) % 12), 'arp', [0, 3, 7]] });
-    song.pattern('arp', 1, 'A---A---A-A-A-A.', { A: [55 + ((key + 12) % 12), 'arp', [0, 4, 7]] });
-    song.pattern('bass', 0, 'R---R---R---R---', { R: [36 + key, 'bass'] });
-    song.pattern('bass', 1, 'R-R-R-R-R-R-RRR.', { R: [36 + ((key + 7) % 12), 'bass'] });
+    song.pattern('bass', 0, 'R---R---R---R---', { R: [36 + key, 'dark'] });
+    song.pattern('bass', 1, 'R-R-R-R-R-R-RRR.', { R: [36 + ((key + 7) % 12), 'dark'] });
     song.pattern('drums', 0, 'K...S...K...S...', { K: [36, 'kick'], S: [38, 'snare'] });
     song.pattern('drums', 1, 'S.S.S.S.SSSSSSSS', { S: [38, 'snare'] });
     return song;
   }
   if (kind === 'clear') {
+    // Pulsing dark electronic victory resolve in the boss's key (E minor: Em -> C -> D -> Em).
     const song = new Song(5);
     song.bars = 4;
-    const tonic = 60 + ((key + 3) % 12);
-    const scale = SCALES.ionian;
-    const tune = [[0, 4, 2], [2, 4, 2], [4, 4, 2], [6, 7, 10], [16, 8, 2], [18, 7, 2], [20, 8, 2], [22, 9, 10], [32, 11, 4], [36, 9, 4], [40, 8, 4], [44, 6, 4], [48, 7, 15]];
+    const tonic = 60 + key;
+    const scale = SCALES.aeolian;
+    const tune = [
+      [0, 0, 2], [4, 2, 2], [8, 4, 2], [12, 2, 2],
+      [16, 5, 2], [20, 4, 2], [24, 2, 2], [28, 4, 2],
+      [32, 3, 2], [36, 4, 2], [40, 6, 2], [44, 4, 2],
+      [48, 7, 12],
+    ];
     for (const [row, deg, len] of tune) {
       song.note('lead', row, tonic + semis(scale, deg), 'lead');
       song.off('lead', row + len);
     }
-    [0, 3, 4, 0].forEach((deg, bar) => {
-      const root = (tonic + semis(scale, deg)) % 12;
+    [0, 5, 6, 0].forEach((deg, bar) => {
+      const root = (key + semis(scale, deg)) % 12;
       const third = semis(scale, deg + 2) - semis(scale, deg);
       const fifth = semis(scale, deg + 4) - semis(scale, deg);
-      song.pattern('bass', bar, bar === 3 ? 'R---------------' : 'R.R.R.R.R.R.R.R.', { R: [36 + root, 'bass'] });
-      song.pattern('arp', bar, bar === 3 ? 'A---------------' : 'A---A---A---A---', { A: [55 + ((root + 5) % 12), 'arp', [0, third, fifth]] });
-      song.pattern('drums', bar, bar === 3 ? 'K...............' : 'K.H.S.H.K.H.S.HS', { K: [36, 'kick'], S: [38, 'snare'], H: [42, 'hat'] });
+      song.pattern('bass', bar, bar === 3 ? 'R---R---R-------' : 'R.R.R.R.R.R.R.R.', { R: [36 + root, 'bass'] });
+      song.pattern('arp', bar, bar === 3 ? 'A---A-----------' : 'A.A.A.A.A.A.A.A.', { A: [48 + root, 'arp', [0, third, fifth]] });
+      song.pattern('drums', bar, bar === 3 ? 'K...............' : 'K...S...K..KS...', { K: [36, 'kick'], S: [38, 'snare'] });
     });
     return song;
   }
-  // Game over: slower, and downhill all the way.
-  const song = new Song(6);
+  // Game over: pulsing dark electronic descent in the active stage or boss key.
+  const song = new Song(5);
   song.bars = 3;
-  const tonic = 60 + key;
+  const tonic = 48 + key;
   const scale = SCALES.aeolian;
   [7, 6, 5, 4, 3, 2, 1, 0].forEach((deg, i) => {
-    song.note('lead', i * 6, tonic + semis(scale, deg), 'saw');
-    song.off('lead', i * 6 + 5);
+    song.note('lead', i * 6, tonic + semis(scale, deg), 'lead');
+    song.off('lead', i * 6 + 3);
   });
   [0, 5, 0].forEach((deg, bar) => {
     const root = (key + semis(scale, deg)) % 12;
-    song.pattern('bass', bar, 'R-------R-------', { R: [36 + root, 'dark'] });
+    song.pattern('bass', bar, bar === 2 ? 'R---R-----------' : 'R---R---R---R---', { R: [36 + root, 'dark'] });
   });
   song.off('lead', 47);
   return song;
@@ -440,9 +456,11 @@ export class Chip {
       arp: new Voice(sr, 0.35),
       drums: new Voice(sr, 0),
     };
+    this.musicVoices = [this.music.bass, this.music.lead, this.music.arp, this.music.drums];
     this.effects = [new Voice(sr, -0.1), new Voice(sr, 0.1), new Voice(sr, 0)];
     this.charger = new Voice(sr, 0);
-    this.voices = [...Object.values(this.music), ...this.effects, this.charger];
+    this.otherVoices = [this.music.arp, this.music.drums, ...this.effects, this.charger];
+    this.voices = [...this.musicVoices, ...this.effects, this.charger];
     this.filter = new Filter(sr);
     this.sweep = null;
     this.player = null;
@@ -465,7 +483,7 @@ export class Chip {
     else if (msg.type === 'charge') this.chargeLevel = msg.level;
     else if (msg.type === 'silence') {
       this.player = null;
-      for (const v of Object.values(this.music)) v.release();
+      for (const v of this.musicVoices) v.release();
       this.sid.stop();
     }
   }
@@ -475,21 +493,21 @@ export class Chip {
   startTune({ tune, seed, stage = 0, next = null }) {
     // Let go of whatever the last tune left sounding; the new one starts its own notes, and a
     // jingle without chords must not keep the old chord going under it.
-    for (const v of Object.values(this.music)) v.release();
+    for (const v of this.musicVoices) v.release();
     if (tune === 'stage' || tune === 'boss') {
       this.player = null;
       this.sid.start(tune === 'boss' ? BOSS_TUNE : stage % BOSS_TUNE);
       return;
     }
     this.sid.stop();
-    const song = compose(tune, seed);
+    const song = compose(tune, seed, stage);
     this.player = new Player(this, song, next);
     this.echoLen = Math.min(this.echo.length - 1, Math.round(((3 * song.speed) / FRAME_HZ) * this.sr));
   }
 
   tuneEnded(next) {
     this.player = null;
-    for (const v of Object.values(this.music)) v.release();
+    for (const v of this.musicVoices) v.release();
     if (next) this.startTune(next);
   }
 
@@ -527,26 +545,31 @@ export class Chip {
 
   frame() {
     this.player?.frame();
-    for (const v of Object.values(this.music)) v.tick();
+    for (const v of this.musicVoices) v.tick();
     for (const v of this.effects) v.tick();
     this.chargeFrameTick();
     if (this.sweep?.filter) {
       const [from, to, frames, res] = this.sweep.filter;
       const t = Math.min(1, this.sweep.frame++ / frames);
       this.filter.set(from * (to / from) ** t, res);
+      if (t >= 1) this.sweep = null;
     }
   }
 
   /* Fills one block of samples, stereo. */
   render(left, right) {
-    const { bass, lead, arp, drums } = this.music;
-    const others = [arp, drums, ...this.effects, this.charger];
+    const { bass, lead } = this.music;
+    const others = this.otherVoices;
+    const echo = this.echo;
+    const echoCap = echo.length;
+    const echoLen = this.echoLen;
     if (this.sidL.length !== left.length) {
       this.sidL = new Float32Array(left.length);
       this.sidR = new Float32Array(left.length);
     }
     const { sidL, sidR } = this;
     this.sid.render(sidL, sidR);
+    let at = this.echoAt;
     for (let i = 0; i < left.length; i++) {
       if (--this.untilFrame <= 0) {
         this.untilFrame += this.perFrame;
@@ -556,21 +579,24 @@ export class Chip {
       const l = lead.sample();
       let L = b + l * lead.panL + sidL[i] * SID_LEVEL;
       let R = b + l * lead.panR + sidR[i] * SID_LEVEL;
-      for (const v of others) {
+      for (let k = 0; k < others.length; k++) {
+        const v = others[k];
         const s = v.sample();
         L += s * v.panL;
         R += s * v.panR;
       }
       // An echo of the lead, mostly on the right, like a second voice a beat behind.
-      const at = this.echoAt;
-      const back = this.echo[(at - this.echoLen + this.echo.length) % this.echo.length];
-      this.echo[at] = l + back * 0.35;
-      this.echoAt = (at + 1) % this.echo.length;
+      let backAt = at - echoLen;
+      if (backAt < 0) backAt += echoCap;
+      const back = echo[backAt];
+      echo[at] = l + back * 0.35;
+      if (++at === echoCap) at = 0;
       L += back * 0.12;
       R += back * 0.26;
       left[i] = this.out(0, L);
       right[i] = this.out(1, R);
     }
+    this.echoAt = at;
   }
 
   /* Takes out any DC (pulse waves have some), and rounds off peaks rather than clipping. */
@@ -592,12 +618,20 @@ if (typeof registerProcessor === 'function') {
         super();
         // `sampleRate` is a global of the audio thread.
         this.chip = new Chip(sampleRate);
+        this.monoR = new Float32Array(128);
         this.port.onmessage = (e) => this.chip.command(e.data);
       }
 
       process(_inputs, outputs) {
-        const [left, right] = outputs[0];
-        this.chip.render(left, right ?? left);
+        const [left, right] = outputs[0] ?? [];
+        if (!left) return true;
+        if (right) {
+          this.chip.render(left, right);
+        } else {
+          if (this.monoR.length !== left.length) this.monoR = new Float32Array(left.length);
+          this.chip.render(left, this.monoR);
+          for (let i = 0; i < left.length; i++) left[i] = 0.5 * (left[i] + this.monoR[i]);
+        }
         return true;
       }
     },

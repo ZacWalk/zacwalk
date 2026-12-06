@@ -1,0 +1,31 @@
+{% if feed | default(false) %}
+<p>{{ post.summary }}</p>
+{% endif %}
+{% if post.image %}
+<figure class="blog-image">
+  <img src="{{ content_origin | default('') }}/static/images/{{ post.image.filename }}" alt="{{ post.image.alt }}"
+    width="{{ post.image.width }}" height="{{ post.image.height }}" loading="lazy" decoding="async" />
+  <figcaption>{{ post.image.caption }}</figcaption>
+</figure>
+{% endif %}
+{% for paragraph in post.paragraphs %}
+<p>{{ paragraph | safe }}</p>
+{% endfor %}
+{% for section in post.sections | default([]) %}
+<section class="blog-section">
+  <h3>{{ section.heading }}</h3>
+  {% for paragraph in section.paragraphs %}
+  <p>{{ paragraph | safe }}</p>
+  {% endfor %}
+  {% if section.code is defined %}
+    {% with example=section.code, code_id=post.slug ~ '-code-' ~ loop.index %}
+      {% include "_blog_code.html" %}
+    {% endwith %}
+  {% endif %}
+</section>
+{% endfor %}
+{% if post.original_url %}
+<p class="blog-provenance">
+  Originally published on <a href="{{ post.original_url }}">LinkedIn</a>. Original publication date.
+</p>
+{% endif %}

@@ -1,0 +1,301 @@
+[
+  {
+    "slug": "imagewalker-anniversary",
+    "title": "ImageWalker, twenty years later",
+    "published": "2026-12-06T00:00:00Z",
+    "topic": "Software",
+    "summary": "Bringing the old ImageWalker releases back to modern Windows, alongside a new version 3.0.",
+    "original_url": null,
+    "image": null,
+    "paragraphs": [
+      "I&rsquo;ve released a 20th anniversary edition of <a href=\"https://imagewalker.com/\">ImageWalker</a>. The first version goes back to 1998, and ImageWalker 2.3 came out in 2006, so this is twenty years on from 2.3 rather than the very beginning.",
+      "Mostly I just wanted a modern version available for people who don&rsquo;t need all the advanced features of <a href=\"https://diffractor.com/\">Diffractor</a> &mdash; a simpler, cut-down feature set. Along with version 3.0, I also brought back 1.0, 2.0, 2.2 and 2.3 so they run properly on modern Windows instead of only living as screenshots. Each one keeps its own interface, so you can see how a simple thumbnail browser gradually grew.",
+      "Getting old C++ code building again after twenty years is half the job. Compilers and libraries have moved on, and once it compiles you still have to check that opening a photo, printing and saving actually work.",
+      "The <a href=\"https://github.com/ZacWalk/imagewalker\">source code is on GitHub</a>, and the <a href=\"https://github.com/ZacWalk/imagewalker/releases\">releases are there too</a>. The older versions are free and portable, and <a href=\"https://diffractor.com/\">Diffractor</a> is still what I use for managing a full photo and video collection."
+    ]
+  },
+  {
+    "slug": "manager-bonus",
+    "title": "The 80:120 manager",
+    "published": "2026-10-13T09:08:35Z",
+    "topic": "Work & people",
+    "summary": "I once had a manager whose management strategy drove polarized outcomes.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_i-once-had-a-manager-whose-management-strategy-activity-7515700000203509761-vLyz",
+    "image": {
+      "filename": "blog/manager-bonus-v2.webp",
+      "thumbnail": "blog/manager-bonus-thumb-v2.webp",
+      "alt": "Pixel-art illustration of an 80 percent bucket and a 120 percent bucket, with no 100 percent option",
+      "width": 1200,
+      "height": 675,
+      "caption": "Two buckets, and no middle ground. AI-generated illustration."
+    },
+    "paragraphs": [
+      "This manager only gave bonuses of 80% of target or less, or 120% of target or more. Microsoft has a team budget for bonuses, if you give one team member above 100% you need to take it from other team members. This meant he divided the team into low and high performers. On that team, there was no option to get 100% for doing your job well.",
+      "He was also very focused on dates and timelines. Even when a date was only an estimate, developers were measured against it once it had been communicated. This drove simpler projects, which were more easily estimated, to be considered running well and complex projects with less predictability to be considered running badly.",
+      "My observation is that both these choices in management strategy created a reinforcing system. Once you were on a bad work stream, the pressure became higher and higher to make up for lost time, estimate better, and work harder. If you were in the low-performer rewards bucket, your feedback narrative tended to keep you there. You needed to deliver exceptional work to cross the chasm from low performer to high performer. A good work stream reinforced a high performance narrative. People got stuck in their lane. For a low performer to move up, a high performer needed to move down.",
+      "I am not sure what else to say about it, except that management, like life or politics, is mostly a balancing act. In my opinion picking winners and losers interferes with keeping the show on the road and everyone giving their best effort.",
+      "<strong>EDIT:</strong> People asked if I was in the lower bucket. Yes. I received two 80% bonuses, with the feedback good job but not good enough. I had never had a bonus lower than 100% before, I took that as a signal to transfer myself to a new team. Much later a co-worker explained the 80:120 approach that manager uniquely used. It reminded me of the 'idiosyncratic rater effect'. It says performance reviews are more about your manager than you.",
+      "<strong>EDIT2:</strong> Others asked if I think dates matter. In this case we are talking about high-level dates, can a project be completed in 1 or 4 quarters. Typically, you need this to get budget from a customer or executive and it cannot be avoided. However, after 30 years in the industry, I believe a team (like a CPU) works at its fastest speed unless blocked in some way. This is documented in 'The Theory of Constraints'. Managers should focus on removing constraints, making sure work items align to goals and prefer feedback loops over enforcing original estimates. Estimates are almost always wrong for complex projects (Hofstadter's law)."
+    ]
+  },
+  {
+    "slug": "christmas-c64-emulator",
+    "title": "A Commodore 64 for Christmas",
+    "published": "2025-12-29T00:00:00Z",
+    "topic": "Retro computing",
+    "summary": "Finally getting my JavaScript C64 emulator working. Because why not.",
+    "original_url": null,
+    "image": {
+      "filename": "64ready-logo.svg",
+      "thumbnail": "64ready-logo.svg",
+      "alt": "64Ready logo: a Commodore 64 descending under a parachute",
+      "width": 392,
+      "height": 499,
+      "caption": "64Ready, my browser-based Commodore 64."
+    },
+    "paragraphs": [
+      "I finally had some free time over Christmas to fix my JavaScript Commodore 64 emulator. I originally put it at turbo8bit.com, and it now lives at <a href=\"https://64ready.com/\">64ready.com</a>.",
+      "The C64 is the computer I learned to program on &mdash; a 1 MHz CPU and 64 KB of RAM. You&rsquo;d think emulating it in a modern browser would be straightforward, and getting the blue screen and BASIC prompt up doesn&rsquo;t take long, but that&rsquo;s nowhere near a working C64.",
+      "The hard part is timing and all the little hardware quirks. The CPU, VIC-II video chip, SID sound chip and CIA timers all have to stay in step, otherwise a game runs fine right up until it waits for a specific raster line or switches memory banks. Even reading and writing the same address can hit different things depending on how ROM, RAM and I/O are mapped.",
+      "Sound was its own headache. The SID isn&rsquo;t just three tone generators &mdash; the envelopes, noise and filters give it its character, and browsers are picky about when audio is allowed to start and how you keep it fed without stuttering. When something breaks, I&rsquo;ve found it&rsquo;s better to shrink it down to a small test case and fix the machine instead of patching around individual games.",
+      "I&rsquo;ve kept adding to the site since then. You can type BASIC or 6502 assembly, play games, and inspect the <a href=\"https://64ready.com/hardware\">hardware</a>, <a href=\"https://64ready.com/memmap\">memory map</a> and <a href=\"https://64ready.com/sid\">SID</a>. The <a href=\"https://github.com/ZacWalk/64ready\">source is on GitHub</a>. What I still love about the C64 is that you can follow everything it&rsquo;s doing right down to the registers."
+    ]
+  },
+  {
+    "slug": "google-maps-timeline",
+    "title": "My travels on Google Maps",
+    "published": "2024-09-30T08:43:12Z",
+    "topic": "Technology",
+    "summary": "Sometimes I'm freaked out by Google tracking me, other days I'm amazed by it.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_sometimes-im-freaked-out-by-google-tracking-activity-7246439430838697984-7Lir",
+    "image": {
+      "filename": "blog/google-maps-timeline-v1.webp",
+      "thumbnail": "blog/google-maps-timeline-thumb-v1.webp",
+      "alt": "Google Maps world map showing places visited across Europe, Asia, Australasia and North America",
+      "width": 1200,
+      "height": 562,
+      "caption": "My Google Maps timeline."
+    },
+    "paragraphs": [
+      "I love this Google maps timeline.",
+      "Imagine the technology needed to store and access a timeline for every Google user. That is a technological miracle. That it is free, is a miracle of economics.",
+      "Of course I am <em>paying</em> monthly for GDrive storage, YouTube premium and various other services. Perhaps the real miracle is that, like millions of others, I cannot stop paying Google because they conveniently hold all my photos and personal data.",
+      "I am old enough to remember when Google first started. For years people said that company will never find a way to make money. I should have bought more GOOG shares back then &#128513;"
+    ]
+  },
+  {
+    "slug": "job-interviews",
+    "title": "Job interviews and impulse buys",
+    "published": "2024-09-24T19:56:29Z",
+    "topic": "Work & people",
+    "summary": "I still fall for impulse job applications.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_on-linkedin-it-is-a-regular-occurrence-that-activity-7244434538582413312-wgJ-",
+    "image": null,
+    "paragraphs": [
+      "On LinkedIn it is a regular occurrence that a recruiter will contact you and ask if you want to try out for some role. This is always a little flattering, but it reminds me of those impulse buy items you see in line at the checkout. I don&rsquo;t know this role or company but suddenly feel like I might be missing out.",
+      "A while back, a recruiter convinced me to apply for one of these roles. I have been in the software industry for 25 years and have led some quite complex projects. Unfortunately, I am not that practiced in leetcode puzzles and failed the initial technical screening. That was embarrassing but taught me a good lesson to save my energy for more intentional things. Also taught a little humility.",
+      "I just need to cure my impulse to buy all retro computers next!"
+    ]
+  },
+  {
+    "slug": "managers-who-manipulate",
+    "title": "Managers who manipulate",
+    "published": "2024-09-05T08:44:29Z",
+    "topic": "Work & people",
+    "summary": "A small story about feedback requests, and why it is better just to ask for what you want.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_i-have-been-doing-some-mentoring-lately-in-activity-7237380056191303680-m2dq",
+    "image": null,
+    "paragraphs": [
+      "I have been doing some mentoring lately in situations where relationships have broken down between managers and team members. It has been an eye-opening experience. Let me tell a personal story to describe one common problem.",
+      "In Microsoft we have a feedback system, you can request feedback, the receiver then has 30 days to answer a few feedback related questions. Managers commonly use this feedback to help evaluate performance.",
+      "A few years ago, my manager who was trying to close the team review cycle became frustrated with people not completing feedback requests. In a one-to-one meeting he told me: &ldquo;You have not completed your feedback requests. You are letting down the team. You should know, as a senior developer, giving feedback is your number one priority.&rdquo; &#128559;",
+      "I was happy to write the feedback but the communication style made me defensive. I complained the 30 day deadline was not up. I have been busy. etc. &#128544;",
+      "What would have worked better for me is just to be asked: &ldquo;Hey Zac, I really need to close the review cycle. Can you do your feedback requests ASAP?&rdquo;. Sure &ndash; no problem.",
+      "I know this is a silly example but I see many variations of it happening. Trying to make team members feel guilty always backfires. A manipulative communication style erodes relationships over time. Always better just to ask for what you want.",
+      "<strong>EDIT:</strong> Manipulative communication can also be in a positive form: &ldquo;I am glad we are friends. We always help each other. You can finish that task in less time, right?&rdquo;"
+    ]
+  },
+  {
+    "slug": "walkman",
+    "title": "A Walkman and three tapes",
+    "published": "2024-08-25T08:29:46Z",
+    "topic": "Retro computing",
+    "summary": "I have a Walkman, but I only have 3 tapes.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_i-have-a-walkman-but-i-only-have-3-tapes-activity-7233390084903825408-TyJW",
+    "image": {
+      "filename": "blog/walkman-v1.webp",
+      "thumbnail": "blog/walkman-thumb-v1.webp",
+      "alt": "A silver Sony Walkman with blue headphones and three cassette tapes",
+      "width": 1200,
+      "height": 903,
+      "caption": "The Walkman, the headphones and the entire tape collection."
+    },
+    "paragraphs": [
+      "This <a href=\"https://en.wikipedia.org/wiki/Walkman\">Walkman</a> is unique in that it does not have a belt but instead a central large cog that drives the mechanism. This was designed to avoid fluctuations in playback speed. Old <a href=\"https://en.wikipedia.org/wiki/Cassette_tape\">tape</a> players normally have problems with stretching belts. This model has problems with the main cog disintegrating (after 20 years) but luckily you can buy 3d printed replacements."
+    ]
+  },
+  {
+    "slug": "hp-handheld-collection",
+    "title": "My small HP handheld collection",
+    "published": "2024-08-25T08:23:03Z",
+    "topic": "Retro computing",
+    "summary": "This is my small HP handheld collection.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_this-is-my-small-hp-handheld-collection-activity-7233388396281241600-ph4A",
+    "image": {
+      "filename": "blog/hp-handheld-collection-v1.webp",
+      "thumbnail": "blog/hp-handheld-collection-thumb-v1.webp",
+      "alt": "HP-35s at left, HP-35 in the centre, HP-200LX at top right and HP-15C at bottom right",
+      "width": 1200,
+      "height": 903,
+      "caption": "Four generations of HP handhelds."
+    },
+    "paragraphs": [
+      "<strong>Center:</strong> An iconic <a href=\"https://en.wikipedia.org/wiki/HP-35\">HP-35</a>, the first handheld scientific calculator, introduced in 1972. This one is the same age as me and still works great. I keep it on my desk and use it regularly.",
+      "<strong>Left:</strong> A <a href=\"https://en.wikipedia.org/wiki/HP_35s\">HP-35s</a>, a modern reimagining of the HP-35. It was released on the 35th anniversary of the HP-35.",
+      "<strong>Top-Right:</strong> A <a href=\"https://en.wikipedia.org/wiki/HP_200LX\">HP-200lx</a>, an 8086-compatible palmtop PC that ran a full DOS operating system while being powered by just 2 AA batteries. DOS and Lotus 123 (and many other apps) are in ROM.",
+      "<strong>Bottom-Right:</strong> <a href=\"https://en.wikipedia.org/wiki/HP-15C\">HP-15c</a> Collectors Edition. This is a remake of the original HP-15c however it emulates everything using a modern ARM processor. It is made under license by a company here in the Czech Republic."
+    ]
+  },
+  {
+    "slug": "gcc-windows-on-arm",
+    "title": "Getting Windows on Arm into GCC",
+    "published": "2024-05-12T00:00:00Z",
+    "topic": "Software",
+    "summary": "After a year of effort, my work on the aarch64-w64-mingw32 target reached upstream GCC.",
+    "original_url": null,
+    "image": null,
+    "paragraphs": [
+      "The Windows on Arm target, <code>aarch64-w64-mingw32</code>, has been merged into upstream GCC.",
+      "GCC already knew how to generate AArch64 instructions, so the real work was making that code fit Windows &mdash; getting the calling convention, PE object format, linker and runtime to agree so you can actually link and run a program.",
+      "A lot of the early work was in binutils. In 2022 I submitted <a href=\"https://sourceware.org/pipermail/binutils/2022-October/123570.html\">AArch64 PE support for LD, GAS and BFD</a>, building on Jedidiah Thompson&rsquo;s original patch so the tools could output Windows PE files directly instead of converting from ELF afterwards. There was also plenty of unglamorous plumbing like <a href=\"https://github.com/RTEMS/sourceware-mirror-binutils-gdb/commit/f87eaf8ff3995a5888c6dc4996a20c770e6bcd36\">adding and checking COFF relocations</a>.",
+      "On the GCC side, that meant <a href=\"https://github.com/gcc-mirror/gcc/commit/1f05dfc131c7996a85dd82b3300f7b5f93d4b1bd\">sharing the existing MinGW support instead of keeping it tied to x86</a> and <a href=\"https://github.com/gcc-mirror/gcc/commit/565b782bfa85332a4aba91dec3b871d2f50f1fb8\">adding the AArch64 Windows target</a>. The <a href=\"https://gcc.gnu.org/pipermail/gcc-patches/2024-April/649263.html\">target-introduction patch</a> landed in <a href=\"https://github.com/gcc-mirror/gcc/commit/13bad1ac7a6ea4dbbde67c69d31c218a2f2d7a5d\">the merged commit</a> on 7 May 2024.",
+      "Working with the open-source community was great and a lot of people helped get this across the line &mdash; including Mark Harmstone and Ron Riddle, Radek Barton and Evgeny Karpov on refactoring and validation, plus colleagues at Linaro and the upstream maintainers. Honestly, the hardest part wasn&rsquo;t the compiler work or upstream reviews; it was internal Microsoft politics and the pressure to do it faster.",
+      "The target shipped in <a href=\"https://gcc.gnu.org/gcc-15/changes.html#aarch64\">GCC 15</a> with C and C++ support for base Armv8-A, with some gaps still noted in the release notes (C++ exceptions weren&rsquo;t implemented yet and variadic functions were incomplete). Still, getting the toolchain upstream unblocks a lot of other projects, and that&rsquo;s the kind of work I enjoy."
+    ]
+  },
+  {
+    "slug": "old-computers",
+    "title": "All those retro things",
+    "published": "2023-04-20T10:30:57Z",
+    "topic": "Retro computing",
+    "summary": "My Atari 2600 is not lego.",
+    "original_url": "https://www.linkedin.com/posts/zacwalker_on-a-recent-trip-my-kids-and-i-had-fun-visiting-activity-7054763365935538176-_s5_",
+    "image": {
+      "filename": "blog/old-computers-v1.webp",
+      "thumbnail": "blog/old-computers-thumb-v1.webp",
+      "alt": "A Commodore 64C, Commodore VIC-20, ZX Spectrum Plus, ZX81 and Atari 2600 on a wooden floor",
+      "width": 1200,
+      "height": 713,
+      "caption": "Some of those retro things."
+    },
+    "paragraphs": [
+      "On a recent trip, my kids and I had fun visiting the London Lego store. At one point we were looking at a Lego <a href=\"https://en.wikipedia.org/wiki/Atari_2600\">Atari 2600</a>. An assistant came over and told my kids: you won&rsquo;t know about this, but it was a classic old games console. My son corrects him by explaining &ndash; &ldquo;we do know because our Dad is really old and has all those retro things.&rdquo;",
+      "Some of those retro things are in the photo: the <a href=\"https://en.wikipedia.org/wiki/Commodore_64\">Commodore 64</a>, <a href=\"https://en.wikipedia.org/wiki/VIC-20\">VIC-20</a>, <a href=\"https://en.wikipedia.org/wiki/ZX_Spectrum\">ZX Spectrum</a>, <a href=\"https://en.wikipedia.org/wiki/ZX81\">ZX81</a> and Atari 2600."
+    ]
+  },
+  {
+    "slug": "imagewalker-to-diffractor",
+    "title": "Why ImageWalker became Diffractor",
+    "published": "2011-07-03T00:00:00Z",
+    "topic": "Software",
+    "summary": "I had to rename ImageWalker because it was no longer just about images.",
+    "original_url": null,
+    "image": null,
+    "paragraphs": [
+      "At some point ImageWalker stopped fitting what I was actually building. Cameras were shooting video as well as photos, and I wanted my photos and holiday videos in one place instead of treating video as an afterthought.",
+      "I renamed it <a href=\"https://diffractor.com/\">Diffractor</a> and put up diffractor.com. I was thinking diffraction spreads out hidden details so they become readable &mdash; which matched what I wanted the app to do with a big library of files.",
+      "It wasn&rsquo;t just adding a video player either. ImageWalker was a folder browser: you picked a folder to see what was in it. With Diffractor I wanted an index across the whole collection so you could find things by date, tag, camera or metadata without remembering which folder they lived in.",
+      "Video also changes a lot under the hood. Unlike a photo, a video has a timeline, audio and a frame to pick for its thumbnail, and people expect all of that to just work without worrying about codecs or containers.",
+      "The <a href=\"https://github.com/ZacWalk/diffractor\">Diffractor code is now open source</a>, and <a href=\"https://imagewalker.com/\">ImageWalker</a> has its own site again too &mdash; two branches of the same long-running project."
+    ]
+  },
+  {
+    "slug": "sse-image-resizing",
+    "title": "Fast image zooming with SSE2",
+    "published": "2002-07-07T00:00:00Z",
+    "topic": "Software",
+    "summary": "How ImageWalker scales images for display using SSE2.",
+    "original_url": null,
+    "image": null,
+    "paragraphs": [
+      "Zooming a photo is a quick way to find the slow path in an image viewer. Even after the JPEG is decoded, every zoom change means generating a new rectangle of pixels fast enough that ImageWalker stays responsive while you drag.",
+      "The trick is doing the same arithmetic on all four colour channels at once. Here&rsquo;s a complete bilinear scaler I put together using fixed-point weights and <a href=\"https://en.wikipedia.org/wiki/SSE2\">SSE2</a> inline assembly &mdash; plain C++ around a small assembly inner loop."
+    ],
+    "sections": [
+      {
+        "heading": "Picking a filter",
+        "paragraphs": [
+          "<strong>Nearest neighbour</strong> just copies the closest source pixel. It&rsquo;s cheap and fine for pixel art or a quick preview while dragging, but enlargements look blocky and shrinking a photo turns fine detail into flicker and moir&eacute;.",
+          "<strong>Bilinear interpolation</strong> blends the four pixels around each sample point. It&rsquo;s a good middle ground for zooming in and for modest reductions: two horizontal blends followed by one vertical blend. That small blend is my SIMD kernel.",
+          "<strong>Box or area filtering</strong> works much better when you&rsquo;re shrinking an image a lot, since each output pixel should cover the whole area it represents rather than just four neighbours. Bicubic and <a href=\"https://en.wikipedia.org/wiki/Lanczos_resampling\">Lanczos</a> filters give sharper results at the cost of more samples and arithmetic.",
+          "On Windows you can also hand scaling to GDI with <code>StretchBlt</code> (<code>COLORONCOLOR</code> or <code>HALFTONE</code>). Writing the scaler myself gives me control over the filter, rounding and buffers, and makes it easy to time on its own."
+        ]
+      },
+      {
+        "heading": "Pixel layout",
+        "paragraphs": [
+          "I work on decoded 32-bit pixels laid out in memory as blue, green, red and alpha &mdash; <code>0xAARRGGBB</code> on little-endian x86. Four bytes per pixel is much easier to address and unpack than three, so I convert 24-bit images once rather than doing that work on every zoom.",
+          "A row stride isn&rsquo;t always the same as the image width, and Windows DIBs are often bottom-up. To keep the example clean, the code below expects top-down buffers, non-overlapping source and destination memory, and positive strides in <em>pixels</em> rather than bytes.",
+          "For ordinary photos, alpha stays at 255. If an image has transparency, premultiply RGB by alpha first &mdash; interpolating straight RGB independently of alpha can leave dark or coloured fringes around edges."
+        ]
+      },
+      {
+        "heading": "Eight fractional bits",
+        "paragraphs": [
+          "I represent the right-hand weight as an integer <code>w</code> from 0 to 256, so the left-hand weight is <code>256 - w</code>. For one channel that gives <code>(left * (256 - w) + right * w + 128) &gt;&gt; 8</code>, where the 128 rounds before dividing by 256.",
+          "Because channels top out at 255 and the weights sum to 256, the weighted sum is at most 65,280 &mdash; or 65,408 with the rounding term. That fits inside an <em>unsigned</em> 16-bit lane, so I can multiply and add packed 16-bit words and shift logically back down to 0&ndash;255.",
+          "Be careful not to rewrite that as a signed 16-bit difference times the weight &mdash; the intermediate can overflow a signed 16-bit lane &mdash; and make sure the final shift is logical (<code>PSRLW</code>), not arithmetic.",
+          "Original <a href=\"https://en.wikipedia.org/wiki/Streaming_SIMD_Extensions\">SSE</a> focuses on packed floating point, while SSE2 adds the packed integer XMM instructions used here. <a href=\"https://en.wikipedia.org/wiki/MMX_(instruction_set)\">MMX</a> is the other option, but MMX shares registers with the x87 FPU and needs an <code>EMMS</code> before any floating-point code runs. Staying in XMM registers avoids that."
+        ]
+      },
+      {
+        "heading": "The Visual C++ implementation",
+        "paragraphs": [
+          "Compile this as a 32-bit x86 file in Visual C++. <code>blend_bgra_sse2</code> blends all four channels of <em>one</em> pixel in parallel (rather than trying to resample four arbitrary pixels at once), and <code>make_axis</code> precomputes the index and weight tables once outside the loop.",
+          "The public function returns <code>FALSE</code> on failure and sets the Win32 last-error code, so you can check <code>GetLastError()</code> for bad dimensions, missing SSE2 support or allocation failures. Since it only takes raw pointers, the caller still has to pass valid buffers; both lookup tables are freed before returning."
+        ],
+        "code": {
+          "filename": "sse2-bilinear-v1.cpp",
+          "title": "Bilinear BGRA scaler",
+          "language": "cpp",
+          "label": "C++ / x86 MSVC / SSE2"
+        }
+      },
+      {
+        "heading": "Inside the inner loop",
+        "paragraphs": [
+          "<code>MOVD</code> loads each 32-bit pixel into an XMM register and <code>PUNPCKLBW</code> against a zero register expands B, G, R and A from bytes to 16-bit words. Because I never do a 16-byte image load, it won&rsquo;t read past the last pixel or require 16-byte row alignment.",
+          "<code>PSHUFLW</code> broadcasts each weight across the four low words, <code>PMULLW</code> multiplies, and <code>PADDW</code> adds them. Even though those instructions only keep the low 16 bits, the 65,408 upper bound means the unsigned sum never wraps. <code>PCMPEQW</code> followed by two shifts builds a vector of 128s for rounding.",
+          "After shifting right by eight, <code>PACKUSWB</code> packs the four channels back into bytes and the final <code>MOVD</code> stores one pixel.",
+          "The outer loop runs that kernel twice for the two source rows, then blends those two results vertically. That rounds after the horizontal blend and again after the vertical blend, which can differ by one level from keeping full precision to the end &mdash; so use the same two-step rounding in any scalar reference when testing it."
+        ]
+      },
+      {
+        "heading": "Mapping coordinates",
+        "paragraphs": [
+          "I map destination pixel centres to source pixel centres with <code>source_x = (destination_x + 0.5) * source_width / destination_width - 0.5</code> (and the same for y), clamping to the source edges before sampling the two neighbours so 1-pixel-wide or 1-pixel-high images don&rsquo;t read out of bounds.",
+          "Precomputing the integer indices and fractional weights in a lookup table keeps divides out of the inner loop. A 16.16 fixed-point step works too &mdash; either way you avoid per-pixel division. Here I only use doubles while building the tables, then quantise each weight to eight fractional bits.",
+          "Bilinear filtering is also separable: in a bigger scaler you can horizontally filter source rows into a small cache and reuse them vertically whenever multiple output rows read the same source rows."
+        ]
+      },
+      {
+        "heading": "Why zooming out needs more than four samples",
+        "paragraphs": [
+          "This function will shrink an image, but it&rsquo;s still only a four-sample bilinear filter. Scaling a 4,000-pixel photo down to 200 pixels means each output pixel covers about twenty source pixels in each direction, and four neighbours aren&rsquo;t enough to avoid aliasing.",
+          "For thumbnails or zoomed-out views, averaging the covered source area or running separable horizontal and vertical passes with precomputed contributor lists gives much cleaner results. Repeated 2:1 reductions are another simple way to build smaller display sizes.",
+          "Watch your accumulator widths if you go that route. The 16-bit bound here only works because two weights add to 256; summing lots of source pixels needs wider accumulators, otherwise you&rsquo;ll get colourful overflow bugs.",
+          "For interactive viewing, drawing a quick preview first and following up with a better filter is often nicer than one slow path for everything. Filtering gamma-encoded values directly is a common speed trade-off too &mdash; linear light is more accurate, but the conversion costs extra time."
+        ]
+      },
+      {
+        "heading": "Checking for SSE2 and testing",
+        "paragraphs": [
+          "Not every PC running a photo viewer has a Pentium 4 with SSE2, so a shipping app still needs a scalar or MMX fallback chosen once outside the pixel loop. Here I check Windows&rsquo; <a href=\"https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent\"><code>IsProcessorFeaturePresent</code></a> (which checks both the CPU and OS support) and return an error if SSE2 isn&rsquo;t available.",
+          "I kept this sample small and readable rather than chasing every last cycle. A tuned version would hoist constants, process more pixels per iteration, reuse filtered rows and skip work when the size hasn&rsquo;t changed &mdash; and always time the whole resize rather than assuming assembly is automatically faster.",
+          "Test all-black and all-white images, every weight from 0 to 256, 1:1 copies, 1-pixel edges, enlargements, reductions and padded row strides. Fast code isn&rsquo;t much use if the pixels are wrong.",
+          "<strong>EDIT:</strong> Looking back at this years later, <a href=\"https://learn.microsoft.com/en-us/cpp/assembler/inline/inline-assembler\">Visual C++ inline <code>__asm</code></a> only works on 32-bit x86 and isn&rsquo;t supported on x64 or Arm. On a modern build I&rsquo;d write this with intrinsics (the <a href=\"https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html\">Intel Intrinsics Guide</a> has the full reference), though the unpack, multiply, add, shift and pack steps are the same. I also compiled the downloadable x86 file here and checked it against scalar arithmetic across 257,000 pixel blends and 1,225 resizes."
+        ]
+      }
+    ]
+  }
+]

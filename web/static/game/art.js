@@ -9,6 +9,8 @@
    pods and text use single pixels, the way C64 games laid a hi-res player sprite over a
    multicolour world. */
 
+import { hardware } from './hardware.js';
+
 // ---------- palette ----------
 
 /* The C64's colours as the rest of the site has them (the --c64-* properties in styles.css),
@@ -241,6 +243,9 @@ const GLYPHS = {
   '<': '...#. ..#.. .#... #.... .#... ..#.. ...#.',
   '%': '##..# ##..# ...#. ..#.. .#... #..## #..##',
   '#': '.#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.',
+  $: '..#.. .#### #.#.. .###. ..#.# ####. ..#..',
+  '[': '.###. .#... .#... .#... .#... .#... .###.',
+  ']': '.###. ...#. ...#. ...#. ...#. ...#. .###.',
   '*': '..... #.#.# .###. ##### .###. #.#.# .....',
   _: '..... ..... ..... ..... ..... ..... #####',
   // A solid block: the C64's cursor.
@@ -280,28 +285,88 @@ export function fontAtlas(colour, bold = false) {
   return b;
 }
 
-/* A 3x5 font, just big enough for what the old computers' screens show (see writeScreens):
-   DOS 4.0z's prompt, READY. and the ZX81's K. */
+/* A 3x5 font for the old computers' screens and fine chip markings (part numbers, date codes). */
 const MICRO_W = 3;
 
 const MICRO = {
   A: '.#. #.# ### #.# #.#',
+  B: '##. #.# ##. #.# ##.',
   C: '.## #.. #.. #.. .##',
   D: '##. #.# #.# #.# ##.',
   E: '### #.. ##. #.. ###',
+  F: '### #.. ##. #.. #..',
+  G: '.## #.. #.# #.# .##',
+  H: '#.# #.# ### #.# #.#',
+  I: '### .#. .#. .#. ###',
+  J: '..# ..# ..# #.# .#.',
   K: '#.# #.# ##. #.# #.#',
+  L: '#.. #.. #.. #.. ###',
+  M: '#.# ### ### #.# #.#',
+  N: '#.# ##. #.# .## #.#',
   O: '.#. #.# #.# #.# .#.',
+  P: '##. #.# ##. #.. #..',
+  Q: '.#. #.# #.# .## ..#',
   R: '##. #.# ##. #.# #.#',
   S: '.## #.. .#. ..# ##.',
+  T: '### .#. .#. .#. .#.',
+  U: '#.# #.# #.# #.# ###',
+  V: '#.# #.# #.# #.# .#.',
+  W: '#.# #.# ### ### #.#',
+  X: '#.# #.# .#. #.# #.#',
   Y: '#.# #.# .#. .#. .#.',
   Z: '### ..# .#. #.. ###',
   0: '### #.# #.# #.# ###',
+  1: '.#. ##. .#. .#. ###',
+  2: '##. ..# .#. #.. ###',
+  3: '##. ..# .#. ..# ##.',
   4: '#.# #.# ### ..# ..#',
+  5: '### #.. ##. ..# ##.',
+  6: '.## #.. ### #.# ###',
+  7: '### ..# .#. .#. .#.',
+  8: '### #.# ### #.# ###',
+  9: '### #.# ### ..# ##.',
+  ' ': '... ... ... ... ...',
+  '-': '... ... ### ... ...',
+  "'": '.#. .#. ... ... ...',
   '.': '... ... ... ... .#.',
   ':': '... .#. ... .#. ...',
   '\\': '#.. #.. .#. ..# ..#',
   '>': '#.. .#. ..# .#. #..',
+  ']': '##. ..# ..# ..# ##.',
 };
+
+function drawMicro(b, str, x, y, colour) {
+  for (const ch of str.toUpperCase()) {
+    MICRO[ch]?.split(' ').forEach((row, j) => {
+      for (let i = 0; i < MICRO_W; i++) if (row[i] === '#') b.set(x + i, y + j, colour);
+    });
+    x += MICRO_W + 1;
+  }
+}
+
+/* Chunky 5-row chip lettering drawn directly in fat pixels so main package markings stay
+   razor-sharp after .widen() in JS and survive C64 multicolour conversion without losing strokes. */
+const CHIP_WIDE = {
+  M: '#...# ##.## #.#.# #...# #...#',
+  N: '#..# ##.# #.## #..# #..#',
+  W: '#...# #...# #.#.# ##.## #...#',
+};
+
+function drawChipLabel(b, str, x, y, colour) {
+  for (const ch of str.toUpperCase()) {
+    const def = CHIP_WIDE[ch] ?? MICRO[ch];
+    if (!def) {
+      x += MICRO_W + 1;
+      continue;
+    }
+    const rows = def.split(' ');
+    const w = rows[0].length;
+    rows.forEach((row, j) => {
+      for (let i = 0; i < w; i++) if (row[i] === '#') b.set(x + i, y + j, colour);
+    });
+    x += w + 1;
+  }
+}
 
 // ---------- the ship ----------
 
@@ -657,16 +722,29 @@ class Rig {
   }
 
   bitmap() {
-    const { w, h, colour, edges } = this;
-    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : this.group[y * w + x]);
+    const { w, h, colour, group, edges } = this;
     const b = new Bitmap(w, h);
     for (let y = 0; y < h; y++) {
+      const row = y * w;
       for (let x = 0; x < w; x++) {
-        const own = at(x, y);
-        const around = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+        const idx = row + x;
+        const own = group[idx];
+        const l = x > 0 ? group[idx - 1] : -1;
+        const r = x + 1 < w ? group[idx + 1] : -1;
+        const u = y > 0 ? group[idx - w] : -1;
+        const d = y + 1 < h ? group[idx + w] : -1;
         if (own < 0) {
-          if (around.some((o) => o >= 0)) b.set(x, y, BLACK);
-        } else b.set(x, y, around.some((o) => o > own && edges[o]) ? BLACK : colour[y * w + x]);
+          if (l >= 0 || r >= 0 || u >= 0 || d >= 0) b.px[idx] = BLACK;
+        } else if (
+          (l > own && edges[l]) ||
+          (r > own && edges[r]) ||
+          (u > own && edges[u]) ||
+          (d > own && edges[d])
+        ) {
+          b.px[idx] = BLACK;
+        } else {
+          b.px[idx] = colour[idx];
+        }
       }
     }
     return b;
@@ -794,17 +872,22 @@ function endoFrame(aim, phase) {
   return { bitmap: rig.bitmap(), muzzle: { x: Math.round(mx), y: Math.round(my) } };
 }
 
+let cachedEndo = null;
+
 /* Every frame of the robot, as frames[aim][pose] with the standing pose last, each with where
    its muzzle is; and its skull on its own, which comes off when the robot is destroyed. */
 export function endoskeleton() {
-  const frames = ENDO_AIMS.map((_, aim) => [
-    ...Array.from({ length: ENDO_POSES }, (_, k) => endoFrame(aim, k / ENDO_POSES)),
-    endoFrame(aim, null),
-  ]);
-  const head = new Rig(9, 9);
-  head.begin();
-  skull(head, 4, 4.6);
-  return { frames, skull: head.bitmap() };
+  if (!cachedEndo) {
+    const frames = ENDO_AIMS.map((_, aim) => [
+      ...Array.from({ length: ENDO_POSES }, (_, k) => endoFrame(aim, k / ENDO_POSES)),
+      endoFrame(aim, null),
+    ]);
+    const head = new Rig(9, 9);
+    head.begin();
+    skull(head, 4, 4.6);
+    cachedEndo = { frames, skull: head.bitmap() };
+  }
+  return cachedEndo;
 }
 
 // ---------- bosses ----------
@@ -837,119 +920,292 @@ function eyeFrames(size, lid, iris) {
   return [shut(0), shut(size * 0.4), open];
 }
 
-/* A boss, from a seed and a kind: a long head with a tail, a bloated disc with two arms, or a
-   winged thing. Its weak spot is an eye in its mouth. Positions are in the body bitmap's
-   pixels. */
+/* Draws one horizontal-DIP centipede leg inside its 4-fat-pixel column [x0..x0+3] and single
+   8-row character strip at phase 0..3 (reach-left, planted-straight, push-right, lifted). */
+function dipLegV(b, x0, yBody, dir, phase, [dark, mid, light, hi], len = 7) {
+  const reach = phase === 3 ? Math.max(3, len - 3) : len;
+  const tipY = yBody + dir * reach;
+  const midY = yBody + dir * Math.floor(reach / 2);
+  const kneeX = phase === 0 ? x0 : phase === 2 ? x0 + 2 : x0 + 1;
+  const footX = phase === 0 ? x0 : phase === 2 ? x0 + 3 : x0 + 1;
+  const stepY = (y0, y1, lx) => {
+    const lo = Math.min(y0, y1);
+    const hiY = Math.max(y0, y1);
+    for (let y = lo; y <= hiY; y++) {
+      if (lx - 1 >= x0) b.set(lx - 1, y, BLACK);
+      b.set(lx, y, dir < 0 ? light : mid);
+      if (lx + 1 <= x0 + 3) b.set(lx + 1, y, dark);
+    }
+  };
+  stepY(yBody + dir, midY, x0 + 1);
+  stepY(midY, tipY, kneeX);
+  b.set(footX, tipY, dir < 0 ? hi : light);
+  if (phase === 1) b.set(x0 + 1, tipY, hi);
+}
+
+/* Draws one vertical-DIP / side-edge centipede leg inside its 4-fat-pixel x 8-row C64 cell
+   at phase 0..3 (reach-up, planted-straight, push-down, tucked-in). */
+function dipLegH(b, xBody, y0, dir, phase, [dark, mid, light, hi], len = 4) {
+  const reach = phase === 3 ? Math.max(2, len - 2) : len;
+  const midX = xBody + dir * Math.max(1, Math.floor(reach / 2));
+  const tipX = xBody + dir * reach;
+  const kneeY = phase === 0 ? y0 + 1 : phase === 2 ? y0 + 5 : y0 + 3;
+  const footY = phase === 0 ? y0 + 1 : phase === 2 ? y0 + 6 : y0 + 3;
+  const spanX = (x0, x1, ly) => {
+    const lo = Math.min(x0, x1);
+    const hiX = Math.max(x0, x1);
+    for (let x = lo; x <= hiX; x++) {
+      if (ly - 1 >= y0) b.set(x, ly - 1, BLACK);
+      b.set(x, ly, dir < 0 ? light : mid);
+      if (ly + 1 <= y0 + 7) b.set(x, ly + 1, dark);
+    }
+  };
+  spanX(xBody + dir, midX, y0 + 3);
+  spanX(midX, tipX, kneeY);
+  b.set(tipX, footY, dir < 0 ? hi : light);
+}
+
+/* The five 1980s CPU chip bosses, each an intact chip package with the glaring eye set into
+   its surface and 4 animated centipede-walking leg frames (no moving tails):
+   - mos6502 (MCS6502):   horizontal black DIP-40 with scuttling silver legs
+   - z80     (Z80A CPU):  upright black DIP-40 with scuttling silver legs on both sides
+   - i8088   (I8088):     purple-ceramic DIP-40 with scuttling gold legs and dark Kovar lid
+   - m68000  (MC68000P8): long black DIP-64 with 26 pairs of rapid scuttling silver legs
+   - i80286  (80286-10):  square purple-ceramic CLCC/PGA with gold lid and 4-sided gold legs */
 export function boss(seed, look, kind) {
-  if (kind === 'c64') return c64Boss(look);
-  const r = rng(seed);
-  const ramp = look.bossRamp ?? look.armour;
-  const s = new Sculpt(106, 75);
-  let mouth;
-  let guns;
-  let limbs;
-  if (kind === 'head') {
-    const spikes = r.int(3, 5);
-    for (let i = 0; i < spikes; i++) {
-      const x = 46 + (i * 46) / spikes + r.range(-3, 3);
-      s.tri([x - 6, -24], [x + 5, -24], [x + r.range(5, 11), -36 + r.range(0, 3)], ramp, 2);
+  if (kind === 'mos6502') return mos6502Boss(look);
+  if (kind === 'z80') return z80Boss(look);
+  if (kind === 'i8088') return i8088Boss(look);
+  if (kind === 'm68000') return m68000Boss(look);
+  return i80286Boss(look);
+}
+
+/* Stage 1 (MCS6502): intact horizontal matte-black DIP-40 with 12 pairs of silver centipede
+   legs, Pin-1 semicircle notch on the left nose, and the glaring red eye on its surface. */
+function mos6502Boss(look) {
+  const EPOXY = [BLACK, NIGHT, DGREY, GREY];
+  const SILVER = [DGREY, GREY, LGREY, WHITE];
+  const frames = [0, 1, 2, 3].map((frame) => {
+    const b = new Bitmap(56, 72);
+    for (let col = 1; col <= 12; col++) {
+      dipLegV(b, col * 4, 8, -1, (col + frame) & 3, SILVER, 7);
+      dipLegV(b, col * 4, 63, 1, (col + frame + 2) & 3, SILVER, 7);
     }
-    s.ellipse(66, -17, 32, 12, ramp, { rings: 3 });
-    s.ellipse(60, 0, 40, 24, ramp, { rings: 4 });
-    s.ellipse(97, 0, 7, 16, ramp, { shade: -1 });
-    s.tri([4, -5], [34, -22], [38, -5], look.flesh, 2);
-    s.fill(24, 0, 17, 7, BLACK, false);
-    for (let x = 10; x < 36; x += 5) s.dot(x, -5, WHITE);
-    mouth = [24, 0];
-    guns = [
-      [46, -21],
-      [46, 21],
-    ];
-    limbs = [{ at: [64, 24], angle: 2.0, length: 10 }];
-  } else if (kind === 'disc') {
-    s.ellipse(56, 0, 42, 32, look.flesh, { mirror: false, rings: 5 });
-    for (let i = 0; i < 7; i++) {
-      const a = r.range(-2.7, -0.4);
-      const d = r.range(0.55, 0.88);
-      s.ellipse(56 + Math.cos(a) * 42 * d, Math.sin(a) * 32 * d, r.range(5, 9), r.range(4, 7), look.flesh, {
-        rings: 2,
-      });
-    }
-    s.fill(26, 0, 10, 10, BLACK, false);
-    mouth = [26, 0];
-    guns = [
-      [36, -24],
-      [36, 24],
-    ];
-    limbs = [
-      { at: [58, -31], angle: -2.4, length: 7 },
-      { at: [58, 31], angle: 2.4, length: 7 },
-    ];
-  } else {
-    const sweep = r.range(31, 36);
-    s.tri([40, -8], [74, -8], [100, -sweep], ramp, 1);
-    s.tri([52, -10], [82, -10], [104, -sweep + 12], ramp, 2);
-    s.ellipse(62, 0, 26, 12, ramp, { rings: 3 });
-    s.ellipse(34, 0, 10, 6, ramp);
-    s.ellipse(18, 0, 11, 10, ramp);
-    s.tri([0, 0], [9, -4], [9, 4], [BROWN, AMBER, YELLOW, WHITE], 2, false);
-    mouth = [18, 0];
-    guns = [
-      [92, -sweep + 4],
-      [92, sweep - 4],
-    ];
-    limbs = [];
-  }
-  const body = s.bitmap();
-  const core = eyeFrames(7, ramp, look.eye);
-  const m = s.at(...mouth);
+    box(b, 2, 8, 52, 56, EPOXY);
+    b.fill(4, 10, 48, 1, GREY);
+    b.fill(52, 10, 1, 52, GREY);
+    b.fill(4, 61, 48, 1, GREY);
+    // Authentic small Pin-1 semicircle notch on left edge + pin-1 index dot.
+    b.fill(2, 31, 3, 10, BLACK);
+    b.fill(2, 32, 2, 8, CLEAR);
+    b.fill(5, 54, 2, 2, WHITE);
+    // Recessed surface die window framing the glaring red eye.
+    box(b, 8, 25, 13, 22, [DGREY, GREY, GREY, WHITE]);
+    b.fill(10, 27, 9, 18, NIGHT);
+    drawChipLabel(b, 'MOS', 30, 20, WHITE);
+    drawChipLabel(b, 'MCS6502', 22, 32, WHITE);
+    const body = b.widen();
+    drawMicro(body, '1-2 MHZ', 60, 45, GREY);
+    return body;
+  });
+  const core = eyeFrames(7, SILVER, look.eye);
   return {
-    body: [body],
+    body: frames,
     core,
-    coreAt: { x: m.x - core[0].w / 2, y: m.y - core[0].h / 2 },
-    guns: guns.map(([x, y]) => s.at(x, y)),
-    limbs: limbs.map(({ at, angle, length }) => ({ ...s.at(...at), angle, length })),
-    segment: ball(5, 5, look.flesh),
+    coreAt: { x: Math.round(29 - core[0].w / 2), y: Math.round(36 - core[0].h / 2) },
+    guns: [
+      { x: 8, y: 12 },
+      { x: 8, y: 60 },
+    ],
   };
 }
 
-/* The last boss is a C64 screen with something growing on its frame. Its weak spot is the
-   cursor, which can only be hit while it is showing. */
-function c64Boss(look) {
-  const r = rng(64);
-  const w = 104;
-  const h = 78;
-  const pad = 6;
-  const framed = new Bitmap(w + 2 * pad, h + 2 * pad);
-  framed.fill(pad, pad, w, h, BLACK);
-  framed.fill(pad + 1, pad + 1, w - 2, h - 2, LBLUE);
-  framed.fill(pad + 9, pad + 9, w - 18, h - 18, BLUE);
-  drawText(framed, '?SYNTAX  ERROR', pad + 11, pad + 14, LBLUE);
-  drawText(framed, 'READY.', pad + 11, pad + 26, LBLUE);
-  // Growths on the frame: the bugs have got into the hardware.
-  for (let i = 0; i < 22; i++) {
-    const g = ball(r.int(2, 5), r.int(2, 4), look.flesh);
-    const onSide = r.chance(0.5);
-    const x = onSide ? pad + (r.chance(0.5) ? 0 : w) : pad + r.int(0, w);
-    const y = onSide ? pad + r.int(0, h) : pad + (r.chance(0.5) ? 0 : h);
-    framed.blit(g, Math.round(x - g.w / 2), Math.round(y - g.h / 2));
-  }
-  const cursor = (on) => {
-    const c = new Bitmap(8, 10);
-    c.fill(0, 0, 8, 10, BLUE);
-    if (on) c.fill(1, 1, 6, 8, LBLUE);
-    return c;
-  };
+/* Stage 2 (Z80A CPU): intact upright matte-black DIP-40 with 9 pairs of silver centipede legs
+   down both flanks, top Pin-1 notch, white Zilog lettering, and surface eye die window. */
+function z80Boss(look) {
+  const EPOXY = [BLACK, NIGHT, DGREY, GREY];
+  const SILVER = [DGREY, GREY, LGREY, WHITE];
+  const frames = [0, 1, 2, 3].map((frame) => {
+    const b = new Bitmap(48, 88);
+    // All 9 pairs of silver legs stay strictly inside col 0 and col 11 (1 char wide each).
+    for (let row = 1; row <= 9; row++) {
+      dipLegH(b, 4, row * 8, -1, (row + frame) & 3, SILVER, 4);
+      dipLegH(b, 43, row * 8, 1, (row + frame + 2) & 3, SILVER, 4);
+    }
+    box(b, 4, 4, 40, 80, EPOXY);
+    b.fill(20, 4, 8, 4, BLACK);
+    b.fill(21, 4, 6, 3, CLEAR);
+    b.fill(8, 8, 2, 2, WHITE);
+    b.fill(7, 13, 34, 1, DGREY);
+    b.fill(7, 76, 34, 1, DGREY);
+    b.fill(42, 6, 1, 76, GREY);
+    b.fill(7, 82, 34, 1, GREY);
+    // Surface die window centered horizontally on the upright chip face.
+    box(b, 17, 27, 14, 22, [DGREY, GREY, GREY, WHITE]);
+    b.fill(19, 29, 10, 18, NIGHT);
+    drawChipLabel(b, 'ZILOG', 15, 16, WHITE);
+    drawChipLabel(b, 'Z80A', 16, 54, WHITE);
+    drawChipLabel(b, 'CPU', 18, 63, WHITE);
+    const body = b.widen();
+    drawMicro(body, '4.0 MHZ', 34, 71, GREY);
+    return body;
+  });
+  const core = eyeFrames(7, SILVER, look.eye);
   return {
-    body: [framed],
-    core: [cursor(false), cursor(false), cursor(true)],
-    coreAt: { x: pad + 10, y: pad + 36 },
+    body: frames,
+    core,
+    coreAt: { x: Math.round(48 - core[0].w / 2), y: Math.round(38 - core[0].h / 2) },
     guns: [
-      { x: pad + 4, y: pad + 12 },
-      { x: pad + 4, y: pad + h - 12 },
+      { x: 10, y: 9 },
+      { x: 10, y: 79 },
     ],
-    limbs: [],
-    segment: ball(5, 5, look.flesh),
+  };
+}
+
+/* Stage 3 (I8088): intact horizontal purple-ceramic Intel DIP-40 with gleaming gold centipede
+   legs, gold braze stripe, dark charcoal center lid showing INTEL I8088, and surface eye. */
+function i8088Boss(look) {
+  const CERAMIC = [DBLUE, PURPLE, DGREY, LGREY];
+  const GOLD = [BROWN, AMBER, YELLOW, WHITE];
+  const frames = [0, 1, 2, 3].map((frame) => {
+    const b = new Bitmap(56, 72);
+    for (let col = 1; col <= 12; col++) {
+      dipLegV(b, col * 4, 8, -1, (col + frame) & 3, GOLD, 7);
+      dipLegV(b, col * 4, 63, 1, (col + frame + 2) & 3, GOLD, 7);
+    }
+    box(b, 2, 8, 52, 56, CERAMIC);
+    b.fill(5, 11, 46, 2, YELLOW);
+    b.fill(5, 59, 46, 2, AMBER);
+    // Small Pin-1 semicircle notch on left ceramic nose.
+    b.fill(2, 31, 3, 10, BLACK);
+    b.fill(2, 32, 2, 8, CLEAR);
+    // Gold-framed surface die window on left + iconic dark rectangular Intel plate on right.
+    box(b, 8, 25, 13, 22, GOLD);
+    b.fill(10, 27, 9, 18, NIGHT);
+    box(b, 23, 17, 27, 38, [BLACK, NIGHT, DGREY, GREY]);
+    drawChipLabel(b, 'INTEL', 27, 21, YELLOW);
+    drawChipLabel(b, 'I8088', 27, 33, WHITE);
+    const body = b.widen();
+    drawMicro(body, '4.77MHZ', 56, 45, YELLOW);
+    return body;
+  });
+  const core = eyeFrames(7, GOLD, look.eye);
+  return {
+    body: frames,
+    core,
+    coreAt: { x: Math.round(29 - core[0].w / 2), y: Math.round(36 - core[0].h / 2) },
+    guns: [
+      { x: 10, y: 12 },
+      { x: 10, y: 60 },
+    ],
+  };
+}
+
+/* Stage 4 (MC68000P8): intact extra-long sleek black Motorola DIP-64 with 26 pairs of rapid
+   double-density silver centipede legs, Pin-1 notch, Motorola (M) emblem, and surface eye. */
+function m68000Boss(look) {
+  const EPOXY = [BLACK, NIGHT, DGREY, GREY];
+  const SILVER = [DGREY, GREY, LGREY, WHITE];
+  // Double-density DIP-64 legs inside one 4x8 C64 cell: two slender alternating silver legs.
+  const drawPair = (b, x0, yBody, dir, phase) => {
+    for (let sub = 0; sub < 2; sub++) {
+      const p = (phase + sub * 2) & 3;
+      const len = p === 3 ? 4 : 7;
+      const lx = x0 + sub * 2 + (p === 2 ? 1 : 0);
+      const lo = Math.min(yBody + dir, yBody + dir * len);
+      const hiY = Math.max(yBody + dir, yBody + dir * len);
+      for (let y = lo; y <= hiY; y++) b.set(lx, y, dir < 0 ? LGREY : GREY);
+      b.set(lx, yBody + dir * len, WHITE);
+    }
+  };
+  const frames = [0, 1, 2, 3].map((frame) => {
+    const b = new Bitmap(60, 64);
+    for (let col = 1; col <= 13; col++) {
+      drawPair(b, col * 4, 8, -1, (col + frame) & 3);
+      drawPair(b, col * 4, 55, 1, (col + frame + 1) & 3);
+    }
+    box(b, 2, 8, 56, 48, EPOXY);
+    b.fill(4, 10, 52, 1, GREY);
+    b.fill(56, 10, 1, 44, GREY);
+    b.fill(4, 53, 52, 1, GREY);
+    // Authentic Pin-1 semicircle notch on the left nose.
+    b.fill(2, 27, 3, 10, BLACK);
+    b.fill(2, 28, 2, 8, CLEAR);
+    // Recessed surface die window on left of the long DIP-64 package.
+    box(b, 8, 21, 13, 22, [GREY, GREY, LGREY, WHITE]);
+    b.fill(10, 23, 9, 18, NIGHT);
+    // Motorola circular (M) emblem above the bold 68000 chip code.
+    b.fill(36, 14, 7, 7, LGREY);
+    b.fill(37, 15, 5, 5, NIGHT);
+    b.set(36, 14, NIGHT);
+    b.set(42, 14, NIGHT);
+    b.set(36, 20, NIGHT);
+    b.set(42, 20, NIGHT);
+    b.fill(37, 16, 1, 3, WHITE);
+    b.fill(41, 16, 1, 3, WHITE);
+    b.set(38, 16, WHITE);
+    b.set(39, 17, WHITE);
+    b.set(40, 16, WHITE);
+    drawChipLabel(b, '68000', 29, 25, WHITE);
+    const body = b.widen();
+    drawMicro(body, 'MC68000P8', 58, 37, LGREY);
+    return body;
+  });
+  const core = eyeFrames(7, SILVER, look.eye);
+  return {
+    body: frames,
+    core,
+    coreAt: { x: Math.round(29 - core[0].w / 2), y: Math.round(32 - core[0].h / 2) },
+    guns: [
+      { x: 8, y: 12 },
+      { x: 8, y: 52 },
+    ],
+  };
+}
+
+/* Stage 5 (80286-10): intact square purple-ceramic Intel 80286 CLCC/PGA package with gleaming
+   gold square center lid (INTEL / I286 / 80286-10), surface eye, and gold legs on all 4 sides. */
+function i80286Boss(look) {
+  const CERAMIC = [DBLUE, PURPLE, DGREY, LGREY];
+  const GOLD = [AMBER, YELLOW, YELLOW, WHITE];
+  const frames = [0, 1, 2, 3].map((frame) => {
+    const b = new Bitmap(52, 80);
+    // Intact animated gold centipede legs around ALL FOUR sides, strictly inside edge cells.
+    for (let col = 2; col <= 10; col++) {
+      dipLegV(b, col * 4, 8, -1, (col + frame) & 3, GOLD, 7);
+      dipLegV(b, col * 4, 71, 1, (col + frame + 2) & 3, GOLD, 7);
+    }
+    for (let row = 2; row <= 7; row++) {
+      dipLegH(b, 4, row * 8, -1, (row + frame) & 3, GOLD, 4);
+      dipLegH(b, 47, row * 8, 1, (row + frame + 2) & 3, GOLD, 4);
+    }
+    // Outer square purple-ceramic carrier with chamfered Pin-1 corner.
+    box(b, 4, 8, 44, 64, CERAMIC);
+    b.fill(4, 8, 2, 2, CLEAR);
+    b.set(6, 10, YELLOW);
+    // Gleaming raised square GOLD center lid.
+    box(b, 10, 15, 32, 50, [AMBER, YELLOW, WHITE, WHITE]);
+    b.fill(12, 17, 28, 46, YELLOW);
+    b.fill(12, 17, 28, 1, WHITE);
+    b.fill(12, 62, 28, 1, AMBER);
+    // Recessed surface eye socket centered in the middle of the gold lid.
+    box(b, 20, 30, 12, 20, [BLACK, NIGHT, DGREY, AMBER]);
+    b.fill(22, 32, 8, 16, NIGHT);
+    drawChipLabel(b, 'INTEL', 17, 20, BLACK);
+    drawChipLabel(b, 'I286', 19, 51, BLACK);
+    const body = b.widen();
+    drawMicro(body, '80286-10', 37, 57, BLACK);
+    return body;
+  });
+  const core = eyeFrames(7, GOLD, look.eye);
+  return {
+    body: frames,
+    core,
+    coreAt: { x: Math.round(52 - core[0].w / 2), y: Math.round(40 - core[0].h / 2) },
+    guns: [
+      { x: 10, y: 12 },
+      { x: 10, y: 68 },
+    ],
   };
 }
 
@@ -972,160 +1228,52 @@ function box(b, x, y, w, h, [dark, mid, light, hi]) {
   b.fill(x + w - 2, y + 2, 1, h - 3, dark);
 }
 
-/* A CRT's screen, its corners rounded off into the bezel. */
-function crt(b, x, y, w, h, c, bezel) {
-  b.fill(x, y, w, h, c);
-  for (const [cx, cy] of [
-    [x, y],
-    [x + w - 1, y],
-    [x, y + h - 1],
-    [x + w - 1, y + h - 1],
-  ])
-    b.set(cx, cy, bezel);
-}
+/* The ten 1980s home computers (two per CPU stage, from hardware.js) and six period
+   peripherals that stand along the terrain. */
+export const PROP_KINDS = [
+  'apple2',
+  'c64',
+  'spectrum',
+  'amstrad',
+  'ibm',
+  'tandy1000',
+  'amiga500',
+  'macintosh',
+  'ibmat',
+  'clone286',
+  'floppy525',
+  'cassette',
+  'joystick',
+  'dotmatrix',
+  'modem',
+  'diskbox',
+];
 
-/* Fills any gap under the top of each column with black, so what the ship sees is what it can
-   hit, and measures the outline: each column's height above the base, 0 where there is
-   nothing. Screens are in pixels, relative to the widened picture. */
-function finish(b, screens) {
-  const profile = new Int16Array(b.w);
-  for (let x = 0; x < b.w; x++) {
-    let top = 0;
-    while (top < b.h && !b.get(x, top)) top++;
-    if (top === b.h) continue;
-    profile[x] = b.h - top;
-    for (let y = top; y < b.h; y++) if (!b.get(x, y)) b.set(x, y, BLACK);
-  }
-  return { bitmap: b, profile, screens };
-}
+export const PROPS = Object.fromEntries(PROP_KINDS.map((k) => [k, () => prop(k)]));
 
-/* The IBM PC 5150, with its 5151 monitor on top, its two full-height floppy drives, the big red
-   switch on its side, and the Model F keyboard in front, all in IBM's pale beige. */
-function ibmPc() {
-  const b = new Bitmap(40, 34);
-  const CASE = [KHAKI, TAN, BEIGE, WHITE];
-  box(b, 7, 0, 24, 22, CASE);
-  b.fill(9, 2, 20, 16, DGREY);
-  crt(b, 10, 3, 18, 14, BLACK, DGREY);
-  b.set(26, 19, DGREY);
-  b.set(28, 19, DGREY);
-  box(b, 4, 21, 36, 13, CASE);
-  for (const dx of [20, 29]) {
-    box(b, dx, 23, 8, 7, [BLACK, DGREY, DGREY, GREY]);
-    b.fill(dx + 1, 25, 6, 1, BLACK);
-    b.fill(dx + 3, 25, 2, 1, LGREY);
-  }
-  b.fill(39, 24, 1, 2, RED);
-  box(b, 0, 28, 27, 6, CASE);
-  for (let y = 30; y <= 31; y++) {
-    for (let x = 2; x <= 24; x++) b.set(x, y, (x + y) % 2 ? TAN : KHAKI);
-  }
-  return finish(b, [{ kind: 'ibm', x: 20, y: 3, w: 36, h: 14 }]);
-}
-
-/* The Commodore 64 in its breadbin case, with a joystick, and its 1702 monitor on a 1541 disk
-   drive, in Commodore's browny beiges. */
-function commodore64() {
-  const b = new Bitmap(54, 28);
-  const CASE = [KHAKI, TAN, BEIGE, WHITE];
-  const BREAD = [DBROWN, KHAKI, TAN, BEIGE];
-  // The monitor shows the C64's blue screen inside its light blue border.
-  box(b, 27, 0, 22, 20, BREAD);
-  b.fill(29, 2, 18, 15, DGREY);
-  crt(b, 30, 3, 16, 13, LBLUE, DGREY);
-  b.fill(31, 4, 14, 11, BLUE);
-  b.set(42, 17, DGREY);
-  b.set(44, 17, DGREY);
-  // The 1541 under it: its slot with the door lever across it, and its two lights.
-  box(b, 27, 19, 22, 9, CASE);
-  b.fill(30, 22, 16, 1, BLACK);
-  b.fill(37, 22, 2, 1, LGREY);
-  b.set(30, 25, GREEN);
-  b.set(32, 25, RED);
-  // The breadbin: its keys, space bar, function keys and power light.
-  box(b, 0, 20, 26, 8, BREAD);
-  for (let y = 22; y <= 24; y++) {
-    for (let x = 2; x <= 19; x++) b.set(x, y, (x + y) % 2 ? DBROWN : KHAKI);
-  }
-  b.fill(6, 25, 9, 1, DBROWN);
-  b.fill(21, 22, 2, 1, BEIGE);
-  b.fill(21, 24, 2, 1, BEIGE);
-  b.set(22, 21, RED);
-  // A joystick, its stick topped in red, with its fire button.
-  box(b, 50, 24, 4, 4, [BLACK, DGREY, GREY, LGREY]);
-  b.fill(51, 18, 1, 6, GREY);
-  b.fill(51, 16, 1, 2, RED);
-  b.set(52, 25, RED);
-  return finish(b, [{ kind: 'c64', x: 62, y: 4, w: 28, h: 11 }]);
-}
-
-/* The Sinclair ZX81, small and black, with the 16K RAM pack on its back, in front of the
-   wooden television it was plugged into, with its telescopic aerial. */
-function zx81() {
-  const b = new Bitmap(38, 26);
-  box(b, 13, 4, 25, 22, [DBROWN, BROWN, TAN, TAN]);
-  for (let y = 7; y < 23; y += 3) {
-    for (let x = 15; x < 36; x++) if ((x * 7 + y * 3) % 11 < 6) b.set(x, y, DBROWN);
-  }
-  b.fill(15, 6, 16, 16, BLACK);
-  crt(b, 16, 7, 14, 13, LGREY, BLACK);
-  for (let y = 8; y <= 12; y += 2) b.fill(32, y, 4, 1, DBROWN);
-  b.set(33, 16, LGREY);
-  b.set(33, 19, LGREY);
-  b.fill(34, 0, 1, 4, LGREY);
-  b.set(34, 0, WHITE);
-  box(b, 9, 17, 4, 5, [BLACK, DGREY, GREY, LGREY]);
-  box(b, 0, 21, 13, 5, [BLACK, DGREY, GREY, LGREY]);
-  for (let x = 2; x <= 10; x++) {
-    b.set(x, 22, x % 2 ? WHITE : DGREY);
-    b.set(x, 23, x % 2 ? RED : DGREY);
-  }
-  return finish(b, [{ kind: 'zx81', x: 32, y: 7, w: 28, h: 13 }]);
-}
-
-export const PROPS = { ibm: ibmPc, c64: commodore64, zx81 };
+/* Blinking cursors placed inside the glowing CRT screens of the retro computer sprites,
+   in pixels from the sprite's top-left corner. */
+export const SCREEN_CURSORS = {
+  apple2: { x: 10, y: 15, w: 2, h: 2, colour: LGREEN, blink: 18 },
+  c64: { x: 22, y: 14, w: 2, h: 2, colour: LBLUE, blink: 20 },
+  ibm: { x: 13, y: 16, w: 2, h: 1, colour: LGREEN, blink: 16 },
+  amiga500: { x: 16, y: 11, w: 2, h: 2, colour: WHITE, blink: 20 },
+};
 
 const drawnProps = new Map();
 
-/* One of PROPS, drawn once and kept: { bitmap, profile, screens }. */
+/* One of PROPS, decoded from hardware.js: { hw, w (in fat cols), h, profile, screens }. */
 export function prop(kind) {
-  if (!drawnProps.has(kind)) drawnProps.set(kind, PROPS[kind]());
+  if (!drawnProps.has(kind)) {
+    const hw = hardware(kind);
+    const screens = SCREEN_CURSORS[kind] ? [{ kind, x: 0, y: 0, w: hw.w, h: hw.h }] : [];
+    drawnProps.set(kind, { hw, w: hw.profile.length, h: hw.h, profile: hw.profile, screens });
+  }
   return drawnProps.get(kind);
 }
 
-/* The cursors that blink on the old computers' screens (game.js draws them): an underline on
-   the IBM, a block on the C64. In pixels from the screen's top left. The ZX81's K cursor did
-   not blink. */
-export const SCREEN_CURSORS = {
-  ibm: { x: 18, y: 12, w: 3, h: 1, colour: LGREEN, blink: 16 },
-  c64: { x: 2, y: 7, w: 3, h: 4, colour: LBLUE, blink: 20 },
-};
-
-/* Writes what each old computer shows onto the widened terrain, in single pixels: DOS 4.0z's
-   prompt on the IBM's green screen, READY. on the C64's blue one, and the ZX81's inverse K in
-   the corner of its white one. `screens` are in the terrain's pixels (see terrainLevel in
-   stage.js). */
-export function writeScreens(b, screens) {
-  const write = (str, x, y, colour) => {
-    for (const ch of str) {
-      MICRO[ch]?.split(' ').forEach((row, j) => {
-        for (let i = 0; i < MICRO_W; i++) if (row[i] === '#') b.set(x + i, y + j, colour);
-      });
-      x += MICRO_W + 1;
-    }
-  };
-  for (const s of screens) {
-    if (s.kind === 'ibm') {
-      write('DOS 4.0Z', s.x + 2, s.y + 1, LGREEN);
-      write('C:\\>', s.x + 2, s.y + 7, LGREEN);
-    } else if (s.kind === 'c64') {
-      write('READY.', s.x + 2, s.y + 1, LBLUE);
-    } else {
-      b.fill(s.x + 1, s.y + s.h - 8, 5, 7, BLACK);
-      write('K', s.x + 2, s.y + s.h - 7, WHITE);
-    }
-  }
-}
+/* Kept as a no-op hook for callers; the new artist CRT sprites already carry their screen art. */
+export function writeScreens() {}
 
 // ---------- terrain ----------
 
@@ -1137,7 +1285,14 @@ export function terrain(level, look) {
   const { floor, ceil, domes, tanks } = level;
   const ground = level.ground ?? floor;
   const cols = floor.length;
-  const [dark, mid, light, hi] = look.rock;
+  // All top and bottom hull machinery uses sleek brushed silver so every vintage computer
+  // integrates seamlessly anywhere along the level; each stage gets its own focused colour
+  // highlights on circuit traces, power conduits, recessed vents, pillar rings and LEDs.
+  const [dark, mid, light, hi] = [DGREY, GREY, LGREY, WHITE];
+  const [, rockMid, rockLight] = look.rock;
+  const accentMid = rockMid === GREY ? (rockLight === CYAN ? BLUE : GREEN) : rockMid === BROWN ? AMBER : rockMid;
+  const accentHi = rockLight === LGREY ? look.light : rockLight;
+  const glow = look.light;
   const b = new Bitmap(cols, PLAY_H);
   const r = rng(level.seed);
   const top = (x) => PLAY_H - ground[clamp(x, 0, cols - 1)];
@@ -1157,25 +1312,34 @@ export function terrain(level, look) {
     x += w;
   }
   const BANDS = [0, 9, 19, 31];
+  const pipe4 = [light, mid, dark, BLACK];
+  const pipe7 = [light, light, mid, mid, dark, dark, BLACK];
+  const ribs3 = [light, mid, dark];
   const PATTERNS = [
-    // pipes lying along
-    (i, j) => [light, mid, dark, BLACK][j % 4],
-    // one fat pipe, with joints
+    // silver pipes with a focused stage-accent power conduit line
+    (i, j) => (j === 1 ? accentHi : pipe4[j & 3]),
+    // one fat silver pipe, with accent coupling joints
     (i, j, w, h) =>
-      i % 6 === 0 ? BLACK : i % 6 === 1 ? light : [light, light, mid, mid, dark, dark, BLACK][Math.min(6, Math.floor((j * 7) / h))],
-    // ribs
-    (i) => [light, mid, dark][i % 3],
-    // a grille
-    (i, j) => ((i + j) % 2 ? BLACK : dark),
-    // a bolted plate
-    (i, j) => (i % 3 === 1 && j % 3 === 1 ? light : mid),
-    // a vent
-    (i, j, w, h) => (j > 0 && j < h - 1 && i > 0 && i < w - 1 ? (j % 2 ? BLACK : dark) : mid),
+      i % 6 === 0
+        ? BLACK
+        : i % 6 === 1
+          ? j === 2 || j === 3
+            ? accentHi
+            : light
+          : pipe7[Math.min(6, Math.floor((j * 7) / h))],
+    // brushed silver ribs
+    (i) => ribs3[i % 3],
+    // a dark grille
+    (i, j) => ((i + j) & 1 ? BLACK : dark),
+    // a bolted silver plate with focused accent circuit pins
+    (i, j) => (i % 3 === 1 && j % 3 === 1 ? accentHi : mid),
+    // a recessed vent with focused stage-accent glow inside
+    (i, j, w, h) => (j > 0 && j < h - 1 && i > 0 && i < w - 1 ? (j & 1 ? BLACK : accentMid) : mid),
   ];
   const patternOf = (panel, band) =>
     (Math.imul((panel * 73856093) ^ (band * 19349663) ^ level.seed, 2654435761) >>> 0) % PATTERNS.length;
   const inside = (x, d) => {
-    if (d >= BANDS[3]) return d > 40 || (x + d) % 2 ? BLACK : dark;
+    if (d >= BANDS[3]) return d > 40 || (x + d) & 1 ? BLACK : dark;
     const band = d >= BANDS[2] ? 2 : d >= BANDS[1] ? 1 : 0;
     const j = d - BANDS[band];
     const i = panelX[x];
@@ -1188,6 +1352,8 @@ export function terrain(level, look) {
 
   for (let x = 0; x < cols; x++) {
     const t = top(x);
+    const px = panelX[x];
+    const accentBand = px > 1 && px < 5;
     for (let y = t; y < PLAY_H; y++) {
       const dTop = y - t;
       let dSide = 9;
@@ -1203,7 +1369,10 @@ export function terrain(level, look) {
       }
       let c;
       if (side && dSide < dTop) c = side < 0 ? (dSide ? mid : light) : dSide ? dark : BLACK;
-      else if (dTop < 4) c = [hi, light, mid, BLACK][dTop];
+      else if (dTop === 0) c = hi;
+      else if (dTop === 1) c = light;
+      else if (dTop === 2) c = accentBand ? accentHi : mid;
+      else if (dTop === 3) c = BLACK;
       else c = inside(x, dTop - 4);
       b.set(x, y, c);
     }
@@ -1213,18 +1382,21 @@ export function terrain(level, look) {
       let c;
       if (bottom(x - 1) <= y) c = mid;
       else if (bottom(x + 1) <= y) c = BLACK;
-      else if (dBot < 4) c = [mid, dark, BLACK, dark][dBot];
+      else if (dBot === 0) c = light;
+      else if (dBot === 1) c = accentBand ? accentHi : dark;
+      else if (dBot === 2) c = BLACK;
+      else if (dBot === 3) c = dark;
       else c = inside(x, dBot - 4);
       b.set(x, y, c);
     }
   }
 
-  // Lights set into the walls, here and there.
+  // Focused stage-accent lights set into the silver walls, here and there.
   for (let x = 6; x < cols; x += r.int(14, 30)) {
     const y = top(x) + r.int(6, 10);
-    if (y < PLAY_H - 2 && panelX[x] > 1) b.set(x, y, look.light);
+    if (y < PLAY_H - 2 && panelX[x] > 1) b.set(x, y, glow);
     const yc = bottom(x) - r.int(6, 10);
-    if (yc > 2 && panelX[x] > 1) b.set(x, yc, r.chance(0.3) ? RED : look.light);
+    if (yc > 2 && panelX[x] > 1) b.set(x, yc, r.chance(0.3) ? RED : glow);
   }
 
   for (const dome of domes) {
@@ -1237,14 +1409,14 @@ export function terrain(level, look) {
         const lum = -dx * 0.5 + dy * 0.7 + Math.sqrt(1 - d2) * 0.4;
         let c = lum > 0.95 ? hi : lum > 0.6 ? light : lum > 0.25 ? mid : dark;
         if (d2 > 0.82) c = BLACK;
-        else if ((dome.base - y) % 4 === 0 && lum < 0.95) c = dark;
+        else if ((dome.base - y) % 4 === 0 && lum < 0.95) c = lum > 0.45 ? accentHi : accentMid;
         b.set(x, y, c);
       }
     }
-    b.set(dome.x - 1, dome.base - dome.h + 2, look.light);
+    b.set(dome.x - 1, dome.base - dome.h + 2, glow);
   }
 
-  // Tanks and pillars: ribbed cylinders, lit down one side.
+  // Tanks and pillars: brushed silver ribbed cylinders with focused stage-colour coupling rings.
   const CYLINDER = [dark, mid, light, light, mid, dark, dark];
   for (const tank of tanks) {
     const w = tank.x1 - tank.x0;
@@ -1254,17 +1426,36 @@ export function terrain(level, look) {
       const shade = CYLINDER[Math.min(6, Math.floor(((x - tank.x0) / w) * 7))];
       for (let y = from; y < to; y++) {
         const ring = (tank.fromTop ? tank.h - 1 - y : y - from) % 7;
-        let c = ring === 0 ? BLACK : ring === 1 ? (shade === dark ? mid : light) : shade;
+        let c = ring === 0 ? BLACK : ring === 1 ? (shade === dark ? accentMid : accentHi) : shade;
         if (x === tank.x0 || x === tank.x1 - 1) c = BLACK;
         b.set(x, y, c);
       }
     }
   }
 
+  // Subtle braided cable conduit & glowing stage-colour LED core right under each retro machine.
   for (const p of level.props ?? []) {
-    const { bitmap } = prop(p.kind);
-    b.blit(bitmap, p.x, PLAY_H - p.base - bitmap.h);
+    const pw = prop(p.kind).w;
+    const x0 = Math.max(0, p.x - 10);
+    const x1 = Math.min(cols - 1, p.x + pw + 10);
+    const midX = p.x + Math.floor(pw / 2);
+    for (let x = x0; x <= x1; x++) {
+      const fy = top(x);
+      if (fy + 5 < PLAY_H) {
+        b.set(x, fy + 4, x & 1 ? accentHi : light);
+        b.set(x, fy + 5, dark);
+      }
+    }
+    const py = PLAY_H - p.base;
+    if (py + 6 < PLAY_H && midX >= 2 && midX + 2 < cols) {
+      b.fill(midX - 2, py + 2, 5, 5, BLACK);
+      b.fill(midX - 1, py + 3, 3, 1, accentHi);
+      b.fill(midX - 1, py + 5, 3, 1, glow);
+    }
   }
+
+  // Floor computers and peripherals are blitted onto the widened terrain canvas in hi-res
+  // full artist palette (see game.js), while terrain() builds the machined floor under them.
   return b;
 }
 
@@ -1285,7 +1476,7 @@ export function skyline(seed, colours, w = 160, h = 40) {
     let x = r.int(0, 6);
     const tall = layer === 0 ? 1 : 0.55;
     while (x < w) {
-      const kind = r.pick(['spire', 'dome', 'dome', 'mast', 'monitor', 'pc', 'breadbin', 'joystick']);
+      const kind = r.pick(['spire', 'dome', 'mast', 'monitor', 'pc', 'breadbin', 'joystick', 'floppy', 'chip', 'laptop']);
       let bw;
       if (kind === 'monitor') {
         bw = r.int(7, 11);
@@ -1309,18 +1500,48 @@ export function skyline(seed, colours, w = 160, h = 40) {
         rect(x, h - 3, 4, 3, c);
         rect(x + 1, h - 9, 1, 6, c);
         put(x + 1, h - 10, layer ? RED : c);
+      } else if (kind === 'floppy') {
+        // 5.25" floppy disk monolith: square jacket, glowing label band, spindle hole & slot.
+        bw = r.int(9, 11);
+        const bh = Math.round(bw * 1.6 * (layer ? 0.8 : 1));
+        rect(x, h - bh, bw, bh, c);
+        rect(x + 2, h - bh + 1, bw - 4, 3, glow);
+        rect(x + Math.floor(bw / 2) - 1, h - Math.floor(bh / 2) - 1, 2, 3, BLACK);
+        rect(x + Math.floor(bw / 2), h - 4, 1, 3, BLACK);
+      } else if (kind === 'chip') {
+        // DIP microchip silhouette with glowing IC pins down both sides.
+        bw = 8;
+        const bh = r.int(12, 20);
+        rect(x + 1, h - bh, 6, bh, c);
+        for (let py = h - bh + 2; py < h - 1; py += 3) {
+          put(x, py, glow);
+          put(x + 7, py, glow);
+        }
+      } else if (kind === 'laptop') {
+        // Open ThinkPad silhouette with glowing screen and red TrackPoint pixel.
+        bw = 11;
+        rect(x, h - 2, bw, 2, c);
+        rect(x + 2, h - 10, 7, 8, c);
+        rect(x + 3, h - 9, 5, 6, glow);
+        if (layer) put(x + 5, h - 2, RED);
       } else {
         bw = kind === 'mast' ? 1 : kind === 'dome' ? r.int(6, 14) : r.int(3, 7);
         const bh = Math.round(r.int(8, 38) * tall);
+        const colHeights = new Int16Array(bw);
         for (let i = 0; i < bw; i++) {
           let colH = bh;
           if (kind === 'spire') colH = Math.round(bh * (1 - Math.abs(i - (bw - 1) / 2) / (bw / 2 + 0.5)));
           if (kind === 'dome') colH = Math.round((bh / 2) * Math.sqrt(Math.max(0, 1 - ((i - (bw - 1) / 2) / (bw / 2)) ** 2)));
+          colHeights[i] = colH;
           for (let y = h - colH; y < h; y++) put(x + i, y, c);
         }
         if (layer === 1 && colours[2]) {
           for (let k = 0; k < bw; k++) {
-            if (r.chance(0.2)) put(x + r.int(0, bw - 1), h - r.int(2, Math.max(3, bh - 2)), colours[2]);
+            if (r.chance(0.2)) {
+              const col = r.int(0, bw - 1);
+              const ch = colHeights[col];
+              if (ch >= 3) put(x + col, h - r.int(2, ch - 1), colours[2]);
+            }
           }
           if (kind === 'mast') put(x, h - bh - 1, RED);
         }
@@ -1328,6 +1549,158 @@ export function skyline(seed, colours, w = 160, h = 40) {
       x += bw + r.int(1, layer ? 10 : 4);
     }
   });
+  return b;
+}
+
+/* Distant overhead hardware canopy for the top parallax layer: inverted server racks, hanging
+   CRT bays, DIP chip pods, suspended domes and conduit masts descending from the top edge. */
+export function ceilingSkyline(seed, colours, w = 160, h = 34) {
+  const r = rng(seed ^ 0xce11);
+  const b = new Bitmap(w, h);
+  const put = (x, y, c) => b.set(((x % w) + w) % w, y, c);
+  const rect = (x, y, rw, rh, c) => {
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) put(x + i, y + j, c);
+  };
+  [colours[0], colours[1]].forEach((c, layer) => {
+    const glow = layer ? colours[2] : colours[1];
+    let x = r.int(0, 8);
+    const deep = layer === 0 ? 1 : 0.6;
+    while (x < w) {
+      const kind = r.pick(['rack', 'gantry', 'pod', 'chip', 'conduit', 'dome']);
+      let bw;
+      if (kind === 'rack') {
+        bw = r.int(8, 12);
+        const bh = Math.round(r.int(12, 24) * deep);
+        rect(x, 0, bw, bh, c);
+        for (let py = 3; py < bh - 2; py += 4) {
+          rect(x + 2, py, bw - 4, 1, glow);
+          if (layer && py % 8 === 3) put(x + bw - 2, py, RED);
+        }
+      } else if (kind === 'gantry') {
+        bw = r.int(12, 18);
+        const bh = Math.round(r.int(6, 12) * deep);
+        rect(x, 0, bw, 3, c);
+        rect(x + 1, 3, 2, bh, c);
+        rect(x + bw - 3, 3, 2, bh, c);
+        rect(x + 2, bh, bw - 4, 2, c);
+        if (layer) put(x + Math.floor(bw / 2), bh + 1, glow);
+      } else if (kind === 'chip') {
+        bw = 8;
+        const bh = Math.round(r.int(10, 18) * deep);
+        rect(x + 1, 0, 6, bh, c);
+        for (let py = 2; py < bh - 1; py += 3) {
+          put(x, py, glow);
+          put(x + 7, py, glow);
+        }
+      } else if (kind === 'pod') {
+        bw = r.int(7, 10);
+        const bh = Math.round(r.int(10, 16) * deep);
+        rect(x, 0, bw, bh, c);
+        rect(x + 1, bh - 6, bw - 2, 4, glow);
+      } else if (kind === 'conduit') {
+        bw = 3;
+        const bh = Math.round(r.int(14, 28) * deep);
+        rect(x + 1, 0, 1, bh, c);
+        put(x + 1, bh, layer ? RED : glow);
+      } else {
+        bw = r.int(8, 14);
+        const bh = Math.round(r.int(10, 22) * deep);
+        for (let i = 0; i < bw; i++) {
+          const colH = Math.round((bh / 2) * Math.sqrt(Math.max(0, 1 - ((i - (bw - 1) / 2) / (bw / 2)) ** 2)));
+          for (let y = 0; y < colH; y++) put(x + i, y, c);
+        }
+        if (layer) put(x + Math.floor(bw / 2), Math.floor(bh / 2) - 1, glow);
+      }
+      x += bw + r.int(3, layer ? 12 : 6);
+    }
+  });
+  return b;
+}
+
+/* Mid-depth parallax deck behind the foreground floor (scrolling at ~0.5x): lower chassis bays,
+   heatsink fins, tape-drive silhouettes and dim indicator lights. */
+export function midHorizon(seed, colours, w = 160, h = 24) {
+  const r = rng(seed ^ 0x4f10);
+  const b = new Bitmap(w, h);
+  const put = (x, y, c) => b.set(((x % w) + w) % w, y, c);
+  const rect = (x, y, rw, rh, c) => {
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) put(x + i, y + j, c);
+  };
+  const body = colours[1];
+  const rim = colours[2];
+  let x = r.int(0, 6);
+  while (x < w) {
+    const kind = r.pick(['heatsink', 'bay', 'truss', 'tape']);
+    let bw;
+    if (kind === 'heatsink') {
+      bw = r.int(10, 16);
+      const bh = r.int(8, 16);
+      rect(x, h - 5, bw, 5, body);
+      for (let i = 0; i < bw; i += 2) rect(x + i, h - bh, 1, bh - 4, body);
+      put(x + 1, h - 3, rim);
+    } else if (kind === 'tape') {
+      bw = 11;
+      const bh = r.int(14, 20);
+      rect(x, h - bh, bw, bh, body);
+      rect(x + 2, h - bh + 2, 3, 3, colours[0]);
+      rect(x + 6, h - bh + 2, 3, 3, colours[0]);
+      put(x + 3, h - bh + 3, rim);
+      put(x + 7, h - bh + 3, rim);
+    } else if (kind === 'truss') {
+      bw = r.int(12, 18);
+      const bh = r.int(7, 12);
+      rect(x, h - bh, bw, 2, body);
+      for (let i = 1; i < bw - 1; i += 4) rect(x + i, h - bh, 1, bh, body);
+      put(x + 2, h - bh, rim);
+    } else {
+      bw = r.int(8, 14);
+      const bh = r.int(10, 18);
+      rect(x, h - bh, bw, bh, body);
+      rect(x + 1, h - bh, bw - 2, 1, rim);
+      for (let py = h - bh + 3; py < h - 2; py += 4) rect(x + 2, py, bw - 4, 1, colours[0]);
+    }
+    x += bw + r.int(4, 12);
+  }
+  return b;
+}
+
+/* Mid-depth parallax ceiling girders behind the foreground ceiling (scrolling at ~0.5x):
+   closer overhead cable bridges, ribbed struts and dim bus nodes. */
+export function midCeiling(seed, colours, w = 160, h = 20) {
+  const r = rng(seed ^ 0x4c10);
+  const b = new Bitmap(w, h);
+  const put = (x, y, c) => b.set(((x % w) + w) % w, y, c);
+  const rect = (x, y, rw, rh, c) => {
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) put(x + i, y + j, c);
+  };
+  const body = colours[1];
+  const rim = colours[2];
+  let x = r.int(0, 6);
+  while (x < w) {
+    const kind = r.pick(['bridge', 'fins', 'node']);
+    let bw;
+    if (kind === 'bridge') {
+      bw = r.int(14, 22);
+      const bh = r.int(6, 12);
+      rect(x, 0, bw, 2, body);
+      rect(x, bh - 2, bw, 2, body);
+      for (let i = 1; i < bw; i += 4) rect(x + i, 0, 1, bh, body);
+      put(x + Math.floor(bw / 2), bh - 1, rim);
+    } else if (kind === 'fins') {
+      bw = r.int(8, 14);
+      const bh = r.int(7, 14);
+      rect(x, 0, bw, 4, body);
+      for (let i = 0; i < bw; i += 2) rect(x + i, 4, 1, bh - 4, body);
+      put(x + 2, 2, rim);
+    } else {
+      bw = r.int(8, 12);
+      const bh = r.int(8, 15);
+      rect(x, 0, bw, bh, body);
+      rect(x + 1, bh - 1, bw - 2, 1, rim);
+      rect(x + 2, 2, bw - 4, Math.max(2, bh - 5), colours[0]);
+    }
+    x += bw + r.int(6, 16);
+  }
   return b;
 }
 

@@ -34,11 +34,13 @@ export class Sound {
     this.node?.port.postMessage(msg);
   }
 
-  /* Starts a tune: 'stage' (the soundtrack's tune for stage `next.stage` when it follows a
-     jingle) and 'boss' loop; 'ready', 'clear' and 'over' are jingles that play once, then hand
-     over to `next` ({ tune, seed, stage }) if there is one. */
-  tune(tune, seed, next = null) {
-    this.send({ type: 'tune', tune, seed, next });
+  /* Starts a tune: 'stage' (the soundtrack's tune for stage `opts.stage`) and 'boss' loop;
+     'ready', 'clear' and 'over' are jingles that play once, then hand over to `opts.next` if
+     given. */
+  tune(tune, seed, opts = null) {
+    const msg = { type: 'tune', tune, seed };
+    if (opts && typeof opts === 'object') Object.assign(msg, opts);
+    this.send(msg);
   }
 
   silence() {
@@ -59,7 +61,9 @@ export class Sound {
 
   toggleMute() {
     this.muted = !this.muted;
-    this.gain?.gain.setTargetAtTime(this.muted ? 0 : VOLUME, this.context.currentTime, 0.02);
+    if (this.gain && this.context && this.context.state !== 'closed') {
+      this.gain.gain.setTargetAtTime(this.muted ? 0 : VOLUME, this.context.currentTime, 0.02);
+    }
     return this.muted;
   }
 

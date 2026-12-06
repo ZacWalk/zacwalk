@@ -6,8 +6,9 @@
    The ship is placed by its top left corner, as it is drawn; everything else by its centre. */
 
 import * as art from './art.js';
+import { hardware } from './hardware.js';
 import { stage as makeStage } from './stage.js';
-import { CSS, H, PH, W, WIDEST, blit, canvasOf, circlePoints, disc, ditherCanvas, sprite, text } from './screen.js';
+import { CSS, H, PH, W, WIDEST, blit, canvasOf, canvasOfHardware, circlePoints, disc, ditherCanvas, sprite, text } from './screen.js';
 import { KINDS, MOVES, drawEnemy, spawnWave } from './cast.js';
 import { Boss } from './boss.js';
 import { drawCards, drawHud } from './hud.js';
@@ -25,16 +26,25 @@ const FIRE = [WHITE, YELLOW, YELLOW, AMBER, AMBER, RED, BROWN, DGREY];
 const WORLD = new Set(['ready', 'play', 'warning', 'boss', 'clear', 'over']);
 const PAUSABLE = new Set(['ready', 'play', 'warning', 'boss', 'clear']);
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const clamp = (v, lo, hi) => (!Number.isFinite(v) || v < lo ? lo : v > hi ? hi : v);
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/* Removes entries where `keep(item)` is false, in place without allocating a new array. */
+function compact(list, keep) {
+  let out = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (keep(list[i])) list[out++] = list[i];
+  }
+  list.length = out;
+}
 
 /* The attract mode can be WIDEST pixels across where the arcade is W, so at the end of a stage
    it shows that much more of the boss arena than the arcade does. The arena is flat, so this
    carries it on, in the terrain's heights and in its picture, rather than making a longer
    stage, which would draw the rest of the stage differently. The picture repeats the arena's
    last W pixels, which are always within its flat stretch. */
-function lengthen(level, terrain, px) {
+function lengthen(level, terrain, baseW, px) {
   const grow = (heights) => {
     const longer = new Int16Array(heights.length + px / 2);
     longer.set(heights);
@@ -44,14 +54,9 @@ function lengthen(level, terrain, px) {
   level.ceil = grow(level.ceil);
   level.ground = grow(level.ground);
   level.cols = level.floor.length;
-  const c = document.createElement('canvas');
-  c.width = terrain.width + px;
-  c.height = terrain.height;
-  const g = c.getContext('2d');
-  g.drawImage(terrain, 0, 0);
-  const from = terrain.width - W;
-  for (let x = terrain.width; x < c.width; x += W) g.drawImage(terrain, from, 0, W, terrain.height, x, 0, W, terrain.height);
-  return c;
+  const g = terrain.getContext('2d');
+  const from = baseW - W;
+  for (let x = baseW; x < baseW + px; x += W) g.drawImage(terrain, from, 0, W, terrain.height, x, 0, W, terrain.height);
 }
 
 /* A table to beat on the first game, signed by the chips inside a C64. */
@@ -66,8 +71,12 @@ const DEFAULT_SCORES = [
 function loadScores() {
   try {
     const saved = JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null');
-    const valid = Array.isArray(saved) ? saved.filter((s) => typeof s?.name === 'string' && Number.isFinite(s?.score)) : [];
-    if (valid.length) return valid.slice(0, 5);
+    const valid = Array.isArray(saved)
+      ? saved
+          .filter((s) => typeof s?.name === 'string' && Number.isFinite(s?.score))
+          .map((s) => ({ name: s.name, score: s.score, stage: Number.isFinite(s.stage) ? s.stage : 1 }))
+      : [];
+    if (valid.length) return valid.sort((a, b) => b.score - a.score).slice(0, 5);
   } catch {
     // Storage may be off, or hold something else; the default table will do.
   }
@@ -82,13 +91,32 @@ function saveScores(scores) {
   }
 }
 
-/* Power-ups: S speeds the ship up, W adds guns, B adds a pod, and * is a bonus. */
+/* Power-ups: S overclocks the ship, W adds guns, B adds a coprocessor pod, and * is a bonus. */
 const PICKUPS = {
-  S: { colour: YELLOW, name: 'SPEED UP', stat: 'speed', max: 3 },
-  W: { colour: LGREEN, name: 'WEAPON UP', stat: 'weapon', max: 4 },
-  B: { colour: LBLUE, name: 'POD', stat: 'pods', max: 2 },
+  S: { colour: YELLOW, name: 'OVERCLOCK', stat: 'speed', max: 3 },
+  W: { colour: LGREEN, name: 'WEAPON -O3', stat: 'weapon', max: 4 },
+  B: { colour: LBLUE, name: 'COPROC POD', stat: 'pods', max: 2 },
   '*': { colour: PINK, name: '1000' },
 };
+
+/* Stage-independent sprites and masks, built once and shared between the attract mode and the
+   playable arcade so opening the cabinet skips regenerating them. */
+let sharedAssets = null;
+function assets() {
+  if (!sharedAssets) {
+    const endo = art.endoskeleton();
+    sharedAssets = {
+      ship: sprite(art.ship()),
+      podSprites: art.podFrames().map((b) => sprite(b)),
+      bulletSprites: art.bulletFrames().map((b) => sprite(b)),
+      capsules: Object.fromEntries(Object.entries(PICKUPS).map(([k, v]) => [k, sprite(art.capsule(v.colour, k))])),
+      robot: endo.frames.map((poses) => poses.map((f) => ({ ...sprite(f.bitmap), muzzle: f.muzzle }))),
+      skull: sprite(endo.skull),
+      dither: ditherCanvas(),
+    };
+  }
+  return sharedAssets;
+}
 
 export class Game {
   /* `demo` is the title screen's attract mode: `input` is then a pilot (pilot.js) rather than
@@ -96,28 +124,27 @@ export class Game {
      nothing goes on the high score table. Its playfield can also be wider than the arcade's
      (`width`, up to WIDEST): the stage is the same, and its waves still arrive where they would
      in the arcade, but there is more of it to either side of the portrait. */
-  constructor(g, input, sound, calm, { demo = false, width = W } = {}) {
+  constructor(g, input, sound, calm, { demo = false, width = W, pixelScale = 1 } = {}) {
     this.g = g;
     this.input = input;
     this.sound = sound;
     this.calm = calm;
     this.demo = demo;
     this.width = width;
+    this.pixelScale = pixelScale;
     this.scores = loadScores();
-    this.ship = sprite(art.ship());
-    this.podSprites = art.podFrames().map(sprite);
-    this.bulletSprites = art.bulletFrames().map(sprite);
-    this.capsules = Object.fromEntries(Object.entries(PICKUPS).map(([k, v]) => [k, sprite(art.capsule(v.colour, k))]));
-    // The robots are the same in every stage: chrome, after Terminator 2's endoskeletons.
-    const endo = art.endoskeleton();
-    this.robot = endo.frames.map((poses) => poses.map((f) => ({ ...sprite(f.bitmap), muzzle: f.muzzle })));
-    this.skull = sprite(endo.skull);
-    this.dither = ditherCanvas();
+    Object.assign(this, assets());
+    this._pods = [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ];
+    this._beamTops = new Int16Array(64);
     this.t = 0;
     this.paused = false;
     this.shake = 0;
     this.muzzle = 0;
     this.onMute = null;
+    this.onPause = null;
     this.newGame();
   }
 
@@ -140,27 +167,28 @@ export class Game {
     this.st = st;
     this.stageIndex = index;
     const cast = art.enemySet(st.seed, st.look);
-    this.sprites = Object.fromEntries(Object.entries(cast).map(([name, frames]) => [name, frames.map(sprite)]));
+    this.sprites = Object.fromEntries(Object.entries(cast).map(([name, frames]) => [name, frames.map((b) => sprite(b))]));
     this.sprites.robot = this.robot;
-    const ground = art.terrain(st.level, st.look).widen();
-    art.writeScreens(ground, st.level.screens);
-    this.terrain = canvasOf(ground);
-    if (this.demo) this.terrain = lengthen(st.level, this.terrain, WIDEST - W);
-    this.skyline = canvasOf(art.skyline(st.seed, st.look.skyline).widen());
+    const ground = art.terrain(st.level, st.look);
+    const extraW = this.demo ? WIDEST - W : 0;
+    this.terrain = canvasOf(ground, { widen: true, extraW });
+    const baseW = ground.w * 2;
+    // Stamp each retro computer and era peripheral onto the terrain canvas in crisp hi-res
+    // artist colours, standing flush on its flat machined floor plinth.
+    const tg = this.terrain.getContext('2d');
+    tg.imageSmoothingEnabled = false;
+    for (const p of st.level.props ?? []) {
+      const hw = hardware(p.kind);
+      tg.drawImage(canvasOfHardware(hw), p.x * 2, PH - p.base - hw.h);
+    }
+    if (extraW) lengthen(st.level, this.terrain, baseW, extraW);
+    this.introCpu = st.info.cpuSprite ? canvasOfHardware(hardware(st.info.cpuSprite)) : null;
+    this.skyline = canvasOf(art.skyline(st.seed, st.look.skyline), { widen: true });
+    this.ceilSkyline = canvasOf(art.ceilingSkyline(st.seed, st.look.skyline), { widen: true });
+    this.midFloor = canvasOf(art.midHorizon(st.seed, st.look.skyline), { widen: true });
+    this.midCeil = canvasOf(art.midCeiling(st.seed, st.look.skyline), { widen: true });
     this.bossArt = art.boss(st.seed, st.look, st.info.kind);
-    // Ninety stars to the arcade's screen, and as many more as a wider one needs.
-    const count = Math.round((90 * this.width) / W);
-    this.stars = Array.from({ length: count }, (_, i) => {
-      const layer = i < (count * 5) / 9 ? 0 : i < (count * 13) / 15 ? 1 : 2;
-      return {
-        x: rand(0, this.width),
-        y: rand(0, PH),
-        v: [0.1, 0.3, 0.75][layer] * rand(0.8, 1.2),
-        c: st.look.stars[layer === 0 ? Math.floor(rand(0, 2)) : layer + 1],
-        layer,
-        twinkle: Math.floor(rand(0, 200)),
-      };
-    });
+    this.initStars(this.width);
     this.scrollX = 0;
     this.scrollSpeed = 0;
     this.waveAt = 0;
@@ -175,9 +203,52 @@ export class Game {
     this.boss = null;
     this.noMiss = true;
     this.bonus = 0;
+    this.respawnIn = 0;
     Object.assign(this.player, { x: -40, y: PH / 2 - 6, alive: true, flyIn: true, invuln: 120, charge: 0, held: 0 });
+    this.sound.charge(0);
     this.enter('ready');
-    this.sound.tune('ready', st.seed, { tune: 'stage', seed: st.seed, stage: index });
+    this.sound.tune('stage', st.seed, { stage: index });
+  }
+
+  /* Ninety stars to the arcade's screen, and as many more as a wider one needs, sorted by
+     (layer, colour) so drawBackdrop can batch them in a few path fills. */
+  initStars(width) {
+    const st = this.st;
+    const count = Math.round((90 * width) / W);
+    const stars = Array.from({ length: count }, (_, i) => {
+      const layer = i < (count * 5) / 9 ? 0 : i < (count * 13) / 15 ? 1 : 2;
+      return {
+        x: rand(0, width),
+        y: rand(0, PH),
+        v: [0.1, 0.3, 0.75][layer] * rand(0.8, 1.2),
+        c: st.look.stars[layer === 0 ? Math.floor(rand(0, 2)) : layer + 1],
+        layer,
+        twinkle: Math.floor(rand(0, 200)),
+      };
+    });
+    stars.sort((a, b) => a.layer - b.layer || a.c - b.c);
+    this.stars = stars;
+  }
+
+  /* Resizes the playfield (used by the attract mode when the window changes width). */
+  resize(width) {
+    if (width === this.width) return;
+    this.width = width;
+    if (this.player && !this.player.flyIn && this.state !== 'clear') {
+      this.player.x = clamp(this.player.x, 0, width - 32);
+    }
+    this.initStars(width);
+    this.boss?.resize(width);
+  }
+
+  /* Jump directly to stage `index` (0-4 for levels 1-5) for testing, unpausing and
+     ensuring the player has an active ship. */
+  jumpToStage(index) {
+    this.setPaused(false);
+    this.lives = Math.max(this.lives, 2);
+    this.newEntry = null;
+    this.respawnIn = 0;
+    this.startStage(index);
   }
 
   enter(state) {
@@ -204,6 +275,7 @@ export class Game {
     this.paused = on;
     if (on) this.sound.pause();
     else this.sound.resume();
+    this.onPause?.(on);
   }
 
   /* Moves the game on from one part to the next. */
@@ -248,21 +320,32 @@ export class Game {
   }
 
   clearStage() {
+    // Account for a death that happened during the boss's dying sequence rather than granting
+    // a free life (or letting a 0-life player resurrect into the next stage).
+    if (!this.player.alive) {
+      if (this.lives === 0) {
+        this.gameOver();
+        return;
+      }
+      this.lives--;
+    }
     this.enter('clear');
+    this.respawnIn = 0;
     this.bonus = this.noMiss ? 5000 : 0;
     if (this.bonus) this.addScore(this.bonus);
     for (const e of this.enemies) this.explode(e.x, e.y, 1);
     this.enemies = [];
     this.bullets = [];
     this.sound.charge(0);
-    this.sound.tune('clear', this.st.seed);
+    this.sound.tune('clear', this.st.seed, { stage: this.stageIndex });
   }
 
   gameOver() {
+    const fromBoss = this.state === 'boss';
     this.enter('over');
     this.respawnIn = 0;
     this.sound.charge(0);
-    this.sound.tune('over', this.st.seed);
+    this.sound.tune('over', this.st.seed, { stage: fromBoss ? 5 : this.stageIndex });
   }
 
   afterGameOver() {
@@ -298,6 +381,13 @@ export class Game {
     if (input.typed.length) {
       for (const ch of input.typed) {
         if (this.state !== 'initials') break;
+        if (ch === '\b') {
+          if (e.pos > 0) {
+            e.pos--;
+            this.sound.sfx('select');
+          }
+          continue;
+        }
         e.letters[e.pos] = ch;
         next();
       }
@@ -385,11 +475,11 @@ export class Game {
       }
       if (++p.held > 12) p.charge = Math.min(1, p.charge + 1 / 70);
     } else {
-      if (p.charge >= 0.3) this.fireBeam(p.charge);
+      if (p.charge >= 0.3 && !leaving && this.state !== 'over') this.fireBeam(p.charge);
       p.charge = 0;
       p.held = 0;
     }
-    p.cool--;
+    if (p.cool > 0) p.cool--;
     this.sound.charge(p.charge);
     if (p.charge > 0.05 && this.t % 2 === 0) {
       // Sparks drawn into the nose while the beam charges.
@@ -433,32 +523,40 @@ export class Game {
     const add = (dx, dy, vx, vy) => this.shots.push({ x: x + dx, y: y + dy, vx, vy, dmg: 1 });
     if (p.weapon === 1) add(0, 0, 6, 0);
     else if (p.weapon === 2) {
-      add(0, -3, 6, 0);
-      add(0, 3, 6, 0);
-    } else if (p.weapon === 3) {
-      add(0, -3, 6, 0);
-      add(0, 3, 6, 0);
-      add(-4, 0, 5.6, -1.6);
       add(-4, 0, 5.6, 1.6);
+      add(0, 0, 6, 0);
+    } else if (p.weapon === 3) {
+      add(-4, 0, 5.6, 1.6);
+      add(0, -3, 6, 0);
+      add(-4, 0, 5.6, -1.6);
+      add(0, 3, 6, 0);
     } else {
+      add(-4, 0, 5.8, 1.8);
       add(0, 0, 6.5, 0);
+      add(-4, 0, 5.8, -1.8);
       add(0, -5, 6.5, 0);
       add(0, 5, 6.5, 0);
-      add(-4, 0, 5.8, -1.8);
-      add(-4, 0, 5.8, 1.8);
     }
-    for (const pod of this.podSpots()) this.shots.push({ x: pod.x + 5, y: pod.y, vx: 5, vy: 0, dmg: 1, pod: true });
+    const podCount = this.fillPods();
+    for (let i = 0; i < podCount; i++) {
+      const pod = this._pods[i];
+      this.shots.push({ x: pod.x + 5, y: pod.y, vx: 5, vy: 0, dmg: 1, pod: true });
+    }
     this.muzzle = 3;
     this.sound.sfx('shot');
   }
 
-  /* Pods circle the ship, mostly above and below it, and soak up bullets. */
-  podSpots() {
+  /* Pods circle the ship, mostly above and below it, and soak up bullets. Writes into `this._pods`
+     and returns how many are active. */
+  fillPods() {
     const p = this.player;
-    return Array.from({ length: p.alive ? p.pods : 0 }, (_, i) => {
+    const n = p.alive ? p.pods : 0;
+    for (let i = 0; i < n; i++) {
       const a = p.orbit + i * Math.PI;
-      return { x: p.x + 14 + Math.cos(a) * 6, y: p.y + 6 + Math.sin(a) * 17 };
-    });
+      this._pods[i].x = p.x + 14 + Math.cos(a) * 6;
+      this._pods[i].y = p.y + 6 + Math.sin(a) * 17;
+    }
+    return n;
   }
 
   fireBeam(charge) {
@@ -478,13 +576,13 @@ export class Game {
         this.spark(s.x, s.y, GREY, 2);
       }
     }
-    this.shots = this.shots.filter((s) => !s.dead);
+    compact(this.shots, (s) => !s.dead);
     for (const b of this.beams) {
       b.x += 7;
       b.len = Math.min(52, b.len + 7);
       b.t++;
     }
-    this.beams = this.beams.filter((b) => b.x - b.len < this.width + 4);
+    compact(this.beams, (b) => b.x - b.len < this.width + 4);
     if (this.muzzle > 0) this.muzzle--;
   }
 
@@ -506,9 +604,9 @@ export class Game {
       const off = e.vx > 0 ? e.x > this.width + 60 : e.x < -70;
       if (off || e.y < -50 || e.y > PH + 50) e.gone = true;
     }
-    this.enemies = this.enemies.filter((e) => !e.dead && !e.gone);
+    compact(this.enemies, (e) => !e.dead && !e.gone);
     for (const w of this.warnings) w.t++;
-    this.warnings = this.warnings.filter((w) => w.t < 80);
+    compact(this.warnings, (w) => w.t < 80);
   }
 
   /* An enemy shot at the ship, if it is on screen and not point blank. */
@@ -558,17 +656,24 @@ export class Game {
   }
 
   updateBullets() {
-    const pods = this.podSpots();
+    const podCount = this.fillPods();
+    const pods = this._pods;
     for (const b of this.bullets) {
       b.x += b.vx;
       b.y += b.vy;
-      if (b.x < -8 || b.x > this.width + 8 || b.y < -8 || b.y > PH + 8 || this.solid(b.x, b.y)) b.dead = true;
-      else if (pods.some((q) => Math.abs(q.x - b.x) < 6 && Math.abs(q.y - b.y) < 6)) {
+      if (b.x < -8 || b.x > this.width + 8 || b.y < -8 || b.y > PH + 8 || this.solid(b.x, b.y)) {
         b.dead = true;
-        this.spark(b.x, b.y, LBLUE, 3);
+        continue;
+      }
+      for (let i = 0; i < podCount; i++) {
+        if (Math.abs(pods[i].x - b.x) < 6 && Math.abs(pods[i].y - b.y) < 6) {
+          b.dead = true;
+          this.spark(b.x, b.y, LBLUE, 3);
+          break;
+        }
       }
     }
-    this.bullets = this.bullets.filter((b) => !b.dead);
+    compact(this.bullets, (b) => !b.dead);
   }
 
   /* Drops a power-up, chosen from what the ship still lacks. */
@@ -592,7 +697,7 @@ export class Game {
         this.collect(k.type, k.x, k.y);
       } else if (k.x < -12) k.dead = true;
     }
-    this.pickups = this.pickups.filter((k) => !k.dead);
+    compact(this.pickups, (k) => !k.dead);
   }
 
   collect(type, x, y) {
@@ -609,11 +714,16 @@ export class Game {
   }
 
   addScore(points, x = 0, y = 0, show = false) {
+    if (this.state === 'over') return;
     this.score += points;
     if (show) this.popup(String(points), x, y);
-    if (this.score >= this.nextLife) {
+    let earned = false;
+    while (this.score >= this.nextLife) {
       this.lives++;
       this.nextLife += this.nextLife < 60000 ? 40000 : 60000;
+      earned = true;
+    }
+    if (earned) {
       this.sound.sfx('oneup');
       this.popup('1UP', this.player.x + 16, this.player.y - 4);
     }
@@ -663,7 +773,7 @@ export class Game {
       }
       if (!s.dead && this.boss?.hitByShot(s)) s.dead = true;
     }
-    this.shots = this.shots.filter((s) => !s.dead);
+    compact(this.shots, (s) => !s.dead);
     for (const b of this.beams) {
       const x0 = b.x - b.len;
       const y0 = b.y - b.h / 2 - 2;
@@ -681,7 +791,7 @@ export class Game {
     if (!p.alive || p.invuln > 0 || this.state === 'clear') return;
     const px = p.x + 16;
     const py = p.y + 7;
-    const rammed = this.enemies.some((e) => !e.dead && !(e.delay > 0) && Math.abs(px - e.x) < e.hw + 10 && Math.abs(py - e.y) < e.hh + 3);
+    const rammed = this.enemies.some((e) => !e.dead && !e.dying && !(e.delay > 0) && Math.abs(px - e.x) < e.hw + 10 && Math.abs(py - e.y) < e.hh + 3);
     const shot = this.bullets.some((b) => Math.abs(px - b.x) < 5 && Math.abs(py - b.y) < 3.5);
     if (rammed || shot || this.boss?.touches(px, py)) this.killPlayer();
   }
@@ -737,13 +847,17 @@ export class Game {
     q.y += q.vy;
     const L = this.st.level;
     const { h } = this.skull;
-    const rest = PH - L.floor[clamp(Math.floor((this.scrollX + q.x) / 2), 0, L.cols - 1)] - (h - 1 - (h >> 1));
+    const halfH = h - 1 - (h >> 1);
+    const restAt = (x) => PH - L.floor[clamp(Math.floor((this.scrollX + x) / 2), 0, L.cols - 1)] - halfH;
+    let rest = restAt(q.x);
     if (q.y <= rest) return;
     if (q.y - rest > 8) {
-      // Into the side of something: knocked back.
+      // Into the side of something: knocked back; clamp against the previous column's floor so
+      // it never falls through the hull.
       q.x -= q.vx;
       q.vx *= -0.5;
-      return;
+      rest = restAt(q.x);
+      if (q.y <= rest) return;
     }
     q.y = rest;
     q.vy *= -0.45;
@@ -769,18 +883,20 @@ export class Game {
       }
       if (q.kind === 'ring') q.r += q.grow;
     }
-    this.particles = this.particles.filter((q) => q.life < q.max);
+    compact(this.particles, (q) => q.life < q.max);
     for (const u of this.popups) {
       u.t++;
       u.y -= 0.35;
     }
-    this.popups = this.popups.filter((u) => u.t < 50);
+    compact(this.popups, (u) => u.t < 50);
   }
 
   // ---------- drawing ----------
 
   render() {
     const g = this.g;
+    g.setTransform(this.pixelScale, 0, 0, this.pixelScale, 0, 0);
+    g.imageSmoothingEnabled = false;
     g.fillStyle = CSS[this.st.look.sky];
     g.fillRect(0, 0, W, H);
     g.save();
@@ -828,16 +944,70 @@ export class Game {
   }
 
   drawBackdrop(g) {
-    for (const s of this.stars) {
+    // Snap background motion to whole device pixels so parallax and stars glide smoothly
+    // at 60 Hz without sub-pixel blurring or uneven frame-step judder.
+    const snap = (v) => Math.floor(v * this.pixelScale) / this.pixelScale;
+    const starAlpha = [0.34, 0.48, 0.6];
+    let prevLayer = -1;
+    let prevColour = -1;
+    let open = false;
+    for (let i = 0; i < this.stars.length; i++) {
+      const s = this.stars[i];
       if (s.layer === 0 && (this.t + s.twinkle) % 160 < 6) continue;
-      g.fillStyle = CSS[s.c];
-      g.fillRect(Math.round(s.x), Math.round(s.y), s.layer === 2 ? 2 : 1, 1);
+      if (s.layer !== prevLayer || s.c !== prevColour) {
+        if (open) g.fill();
+        if (s.layer !== prevLayer) {
+          prevLayer = s.layer;
+          g.globalAlpha = starAlpha[prevLayer];
+        }
+        prevColour = s.c;
+        g.fillStyle = CSS[prevColour];
+        g.beginPath();
+        open = true;
+      }
+      g.rect(snap(s.x), Math.round(s.y), 1, 1);
     }
-    const sky = this.skyline;
-    const off = Math.floor(this.scrollX * 0.3) % sky.width;
+    if (open) g.fill();
+    g.globalAlpha = 1;
     const w = this.width;
-    for (let x = -off; x < w; x += sky.width) g.drawImage(sky, x, PH - sky.height - 6);
+    const tile = (img, rate, y) => {
+      const off = snap((this.scrollX * rate) % img.width);
+      for (let x = -off; x < w; x += img.width) g.drawImage(img, x, y);
+    };
+    // Exact power-of-two parallax ratios (0.25x far, 0.5x mid) stay phase-locked with the
+    // 0.5 px/frame foreground scroll so every step interval is completely uniform.
+    tile(this.ceilSkyline, 0.25, 0);
+    tile(this.skyline, 0.25, PH - this.skyline.height - 6);
+    tile(this.midCeil, 0.5, 0);
+    tile(this.midFloor, 0.5, PH - this.midFloor.height - 4);
+    // Stage-opening accurate CPU specimen and historical blurb: etched into the opening
+    // backdrop so each stage starts with its CPU story and scrolls smoothly away into space.
+    const introCx = Math.floor((w - W) / 2) + 190 - Math.floor(this.scrollX);
+    if (this.introCpu && introCx > -120 && introCx < w + 120) {
+      const chip = this.introCpu;
+      g.save();
+      g.globalAlpha = 0.88;
+      g.drawImage(chip, Math.round(introCx - chip.width / 2), 48 + Math.floor((32 - chip.height) / 2));
+      g.globalAlpha = 0.78;
+      if (this.st.info.introTitle) {
+        text(g, this.st.info.introTitle, introCx, 87, this.st.look.skyline[2], { align: 'center', shadow: false });
+      }
+      g.globalAlpha = 0.66;
+      (this.st.info.introLines ?? []).forEach((line, i) => {
+        text(g, line, introCx, 99 + i * 10, LGREY, { align: 'center', shadow: false });
+      });
+      g.restore();
+    }
     g.drawImage(this.terrain, Math.floor(this.scrollX), 0, w, PH, 0, 0, w, PH);
+    // Dim architecture assembly instructions etched in the backdrop around the boss arena.
+    const arenaOffset = Math.floor(this.st.length - this.scrollX);
+    if (arenaOffset < W && this.st.info.asm) {
+      const originX = this.width - W + arenaOffset;
+      const asmColour = this.st.look.skyline[1];
+      for (const item of this.st.info.asm) {
+        text(g, item.text, originX + item.col * 8, item.row * 8, asmColour, { shadow: false });
+      }
+    }
     // The old computers' cursors, blinking on their screens.
     const left = Math.floor(this.scrollX);
     for (const s of this.st.level.screens) {
@@ -849,31 +1019,64 @@ export class Game {
   }
 
   drawShots(g) {
-    for (const s of this.shots) {
-      const x = Math.round(s.x);
-      const y = Math.round(s.y);
-      if (s.pod) {
-        g.fillStyle = CSS[CYAN];
-        g.fillRect(x - 3, y, 5, 1);
-        continue;
+    if (this.shots.length) {
+      let hasPod = false;
+      let hasMain = false;
+      for (const s of this.shots) {
+        if (s.pod) hasPod = true;
+        else hasMain = true;
       }
-      g.fillStyle = CSS[LBLUE];
-      g.fillRect(x - 5, y - 1, 7, 2);
-      g.fillStyle = CSS[WHITE];
-      g.fillRect(x - 1, y - 1, 4, 2);
+      if (hasPod) {
+        g.fillStyle = CSS[CYAN];
+        g.beginPath();
+        for (const s of this.shots) {
+          if (s.pod) g.rect(Math.round(s.x) - 3, Math.round(s.y), 5, 1);
+        }
+        g.fill();
+      }
+      if (hasMain) {
+        g.fillStyle = CSS[LBLUE];
+        g.beginPath();
+        for (const s of this.shots) {
+          if (!s.pod) g.rect(Math.round(s.x) - 5, Math.round(s.y) - 1, 7, 2);
+        }
+        g.fill();
+        g.fillStyle = CSS[WHITE];
+        g.beginPath();
+        for (const s of this.shots) {
+          if (!s.pod) g.rect(Math.round(s.x) - 1, Math.round(s.y) - 1, 4, 2);
+        }
+        g.fill();
+      }
     }
     // The beam: a band of blue light, rippling, with a white-hot core.
     for (const b of this.beams) {
       const half = b.h / 2;
-      for (let x = Math.round(b.x - b.len); x < b.x; x++) {
-        const top = Math.round(b.y - half + Math.sin((x + b.t * 5) * 0.4) * Math.max(1, half * 0.3));
-        g.fillStyle = CSS[BLUE];
-        g.fillRect(x, top, 1, b.h);
-        g.fillStyle = CSS[LBLUE];
-        g.fillRect(x, top + 1, 1, Math.max(1, b.h - 2));
-        g.fillStyle = CSS[WHITE];
-        g.fillRect(x, top + Math.floor(half) - 1, 1, Math.max(2, Math.floor(b.h / 4)));
+      const x0 = Math.round(b.x - b.len);
+      const count = Math.max(0, Math.ceil(b.x) - x0);
+      if (!count) continue;
+      if (count > this._beamTops.length) this._beamTops = new Int16Array(count);
+      const tops = this._beamTops;
+      const amp = Math.max(1, half * 0.3);
+      const phase = b.t * 5;
+      for (let i = 0; i < count; i++) {
+        tops[i] = Math.round(b.y - half + Math.sin((x0 + i + phase) * 0.4) * amp);
       }
+      g.fillStyle = CSS[BLUE];
+      g.beginPath();
+      for (let i = 0; i < count; i++) g.rect(x0 + i, tops[i], 1, b.h);
+      g.fill();
+      const midH = Math.max(1, b.h - 2);
+      g.fillStyle = CSS[LBLUE];
+      g.beginPath();
+      for (let i = 0; i < count; i++) g.rect(x0 + i, tops[i] + 1, 1, midH);
+      g.fill();
+      const coreOff = Math.floor(half) - 1;
+      const coreH = Math.max(2, Math.floor(b.h / 4));
+      g.fillStyle = CSS[WHITE];
+      g.beginPath();
+      for (let i = 0; i < count; i++) g.rect(x0 + i, tops[i] + coreOff, 1, coreH);
+      g.fill();
     }
   }
 
@@ -896,7 +1099,11 @@ export class Game {
     g.fillStyle = CSS[YELLOW];
     g.fillRect(x - 2, y + 7, 2, 1);
     const pod = this.podSprites[(this.t >> 3) % 2];
-    for (const q of this.podSpots()) g.drawImage(pod.img, Math.round(q.x - pod.w / 2), Math.round(q.y - pod.h / 2));
+    const podCount = this.fillPods();
+    for (let i = 0; i < podCount; i++) {
+      const q = this._pods[i];
+      g.drawImage(pod.img, Math.round(q.x - pod.w / 2), Math.round(q.y - pod.h / 2));
+    }
     g.drawImage(this.ship.img, x, y);
   }
 
@@ -931,14 +1138,24 @@ export class Game {
   /* A robot's bolt of plasma: a white-hot head, trailing light blue, then blue. */
   drawPlasma(g, b) {
     const v = Math.hypot(b.vx, b.vy) || 1;
-    for (let i = 8; i >= 0; i--) {
-      const size = i < 5 ? 2 : 1;
-      g.fillStyle = CSS[i < 2 ? WHITE : i < 5 ? LBLUE : BLUE];
-      g.fillRect(Math.round(b.x - (b.vx / v) * i) - (size >> 1), Math.round(b.y - (b.vy / v) * i) - (size >> 1), size, size);
-    }
+    const ux = b.vx / v;
+    const uy = b.vy / v;
+    g.fillStyle = CSS[BLUE];
+    g.beginPath();
+    for (let i = 8; i >= 5; i--) g.rect(Math.round(b.x - ux * i), Math.round(b.y - uy * i), 1, 1);
+    g.fill();
+    g.fillStyle = CSS[LBLUE];
+    g.beginPath();
+    for (let i = 4; i >= 2; i--) g.rect(Math.round(b.x - ux * i) - 1, Math.round(b.y - uy * i) - 1, 2, 2);
+    g.fill();
+    g.fillStyle = CSS[WHITE];
+    g.beginPath();
+    for (let i = 1; i >= 0; i--) g.rect(Math.round(b.x - ux * i) - 1, Math.round(b.y - uy * i) - 1, 2, 2);
+    g.fill();
   }
 
   drawEffects(g) {
+    let lastColour = -1;
     for (const q of this.particles) {
       const f = q.life / q.max;
       if (q.kind === 'skull') {
@@ -949,13 +1166,24 @@ export class Game {
         continue;
       }
       if (q.kind === 'ring') {
-        g.fillStyle = CSS[f < 0.35 ? WHITE : f < 0.7 ? YELLOW : AMBER];
+        const c = f < 0.35 ? WHITE : f < 0.7 ? YELLOW : AMBER;
+        if (c !== lastColour) {
+          g.fillStyle = CSS[c];
+          lastColour = c;
+        }
         const cx = Math.round(q.x);
         const cy = Math.round(q.y);
-        for (const [dx, dy] of circlePoints(Math.round(q.r))) g.fillRect(cx + dx, cy + dy, 1, 1);
+        const pts = circlePoints(Math.round(q.r));
+        g.beginPath();
+        for (let i = 0; i < pts.length; i += 2) g.rect(cx + pts[i], cy + pts[i + 1], 1, 1);
+        g.fill();
         continue;
       }
-      g.fillStyle = CSS[q.kind === 'fire' ? FIRE[Math.min(FIRE.length - 1, Math.floor(f * FIRE.length))] : q.c];
+      const c = q.kind === 'fire' ? FIRE[Math.min(FIRE.length - 1, Math.floor(f * FIRE.length))] : q.c;
+      if (c !== lastColour) {
+        g.fillStyle = CSS[c];
+        lastColour = c;
+      }
       const size = q.size ?? 1;
       g.fillRect(Math.round(q.x), Math.round(q.y), size, size);
     }

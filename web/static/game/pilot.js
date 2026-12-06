@@ -14,9 +14,10 @@ import { PH, W } from './screen.js';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
-/* Each path: a direction, and how many frames the stick is held that way before it is let go. */
-const PATHS = [{ x: 0, y: 0, hold: 0 }];
-for (const [x, y] of [
+/* Each direction has three hold lengths (short, medium, long), sharing prefixes so plan()
+   evaluates shared look-ahead steps once per direction. */
+const STILL = { x: 0, y: 0, hold: 0 };
+const DIRS = [
   [1, 0],
   [1, 1],
   [0, 1],
@@ -25,11 +26,12 @@ for (const [x, y] of [
   [-1, -1],
   [0, -1],
   [1, -1],
-]) {
+].map(([x, y]) => {
   const len = Math.hypot(x, y);
-  for (const hold of [3, 10, 28]) PATHS.push({ x: x / len, y: y / len, hold });
-}
-const STILL = PATHS[0];
+  const ux = x / len;
+  const uy = y / len;
+  return { ux, uy, paths: [3, 10, 28].map((hold) => ({ x: ux, y: uy, hold })) };
+});
 
 /* How far ahead each path is followed, in frames, and the frames it is checked at: often at
    first, when it matters most, then less often. */
@@ -136,6 +138,8 @@ export class Pilot {
     this.home = this.style.home;
     this.lean = this.style.lean;
     this.wanderIn = 0;
+    this.target = null;
+    this.lastStage = -1;
   }
 
   // ---------- what the game reads ----------
@@ -189,28 +193,12 @@ export class Pilot {
     this.wander();
     const goal = this.aim(game);
     const speed = 1.25 + 0.35 * p.speed;
+    const maxX = game.width - 32;
+    const maxY = PH - 13;
     let best = STILL;
     let bestCost = Infinity;
-    for (const path of PATHS) {
-      let x = p.x;
-      let y = p.y;
-      let cost = 0;
-      let look = 0;
-      for (let t = 1; t <= AHEAD; t++) {
-        if (t <= path.hold) {
-          x = clamp(x + path.x * speed, 0, game.width - 32);
-          y = clamp(y + path.y * speed, 1, PH - 13);
-        }
-        if (t !== LOOKS[look]) continue;
-        look++;
-        const d = this.danger(game, x, y, t);
-        if (d === HIT) {
-          // Sooner is worse: if every path hits something, take the one that buys most time.
-          cost += HIT * (2 - t / AHEAD);
-          break;
-        }
-        cost += d * NEAR * (1 - t / (2 * AHEAD));
-      }
+
+    const finish = (path, x, y, cost) => {
       cost += goal.wx * Math.abs(x - goal.x) + goal.wy * Math.max(0, Math.abs(y - goal.y) - 2);
       cost += this.hidden(x, y) * UNSEEN;
       if (path.x === this.path.x && path.y === this.path.y) cost -= this.style.patience;
@@ -219,6 +207,87 @@ export class Pilot {
         bestCost = cost;
         best = path;
       }
+    };
+
+    const runFixed = (path, x, y, from, baseCost) => {
+      let cost = baseCost;
+      for (let i = from; i < LOOKS.length; i++) {
+        const t = LOOKS[i];
+        const d = this.danger(game, x, y, t);
+        if (d === HIT) {
+          cost += HIT * (2 - t / AHEAD);
+          break;
+        }
+        cost += d * NEAR * (1 - t / (2 * AHEAD));
+      }
+      finish(path, x, y, cost);
+    };
+
+    // Standing still.
+    runFixed(STILL, p.x, p.y, 0, 0);
+
+    // Eight directions, sharing prefix danger across hold lengths 3, 10 and 28.
+    for (const { ux, uy, paths } of DIRS) {
+      const dx = ux * speed;
+      const dy = uy * speed;
+      let cost = 0;
+      let hit = false;
+      let x = p.x;
+      let y = p.y;
+      // Shared t = 1, 2 for holds 3, 10, 28.
+      for (let i = 0; i < 2; i++) {
+        const t = LOOKS[i];
+        x = clamp(p.x + dx * t, 0, maxX);
+        y = clamp(p.y + dy * t, 1, maxY);
+        const d = this.danger(game, x, y, t);
+        if (d === HIT) {
+          cost += HIT * (2 - t / AHEAD);
+          for (const path of paths) finish(path, x, y, cost);
+          hit = true;
+          break;
+        }
+        cost += d * NEAR * (1 - t / (2 * AHEAD));
+      }
+      if (hit) continue;
+
+      // Hold 3 stops moving at t = 3 and holds there for LOOKS[2..9].
+      runFixed(paths[0], clamp(p.x + dx * 3, 0, maxX), clamp(p.y + dy * 3, 1, maxY), 2, cost);
+
+      // Shared t = 4, 6, 9 for holds 10 and 28.
+      let cost9 = cost;
+      for (let i = 2; i < 5; i++) {
+        const t = LOOKS[i];
+        x = clamp(p.x + dx * t, 0, maxX);
+        y = clamp(p.y + dy * t, 1, maxY);
+        const d = this.danger(game, x, y, t);
+        if (d === HIT) {
+          cost9 += HIT * (2 - t / AHEAD);
+          finish(paths[1], x, y, cost9);
+          finish(paths[2], x, y, cost9);
+          hit = true;
+          break;
+        }
+        cost9 += d * NEAR * (1 - t / (2 * AHEAD));
+      }
+      if (hit) continue;
+
+      // Hold 10 stops moving at t = 10 and holds there for LOOKS[5..9].
+      runFixed(paths[1], clamp(p.x + dx * 10, 0, maxX), clamp(p.y + dy * 10, 1, maxY), 5, cost9);
+
+      // Hold 28 keeps moving through LOOKS[5..9].
+      let cost28 = cost9;
+      for (let i = 5; i < LOOKS.length; i++) {
+        const t = LOOKS[i];
+        x = clamp(p.x + dx * t, 0, maxX);
+        y = clamp(p.y + dy * t, 1, maxY);
+        const d = this.danger(game, x, y, t);
+        if (d === HIT) {
+          cost28 += HIT * (2 - t / AHEAD);
+          break;
+        }
+        cost28 += d * NEAR * (1 - t / (2 * AHEAD));
+      }
+      finish(paths[2], x, y, cost28);
     }
     this.path = best;
   }
@@ -255,7 +324,7 @@ export class Pilot {
       else if (this.frame - at >= this.style.reaction) threats.add(b.x, b.y, b.vx, b.vy, 5, 3.5, 0);
     }
     for (const e of game.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.dying) continue;
       let seen = this.seen.get(e);
       if (!seen) {
         seen = { x: e.x - (e.vx || 0), y: e.y - (e.vy || 0), vx: 0, vy: 0 };
@@ -294,7 +363,7 @@ export class Pilot {
     const boss = game.boss;
     if (boss && boss.phase !== 'gone') {
       if (boss.touches(cx, cy)) return HIT;
-      if (boss.touches(cx + 6, cy) || boss.limbAt(cx, cy, 14)) near += 1;
+      if (boss.touches(cx + 6, cy)) near += 1;
       const room = boss.x - cx - 40;
       if (room < 0) near -= room / 20;
     }
@@ -359,12 +428,16 @@ export class Pilot {
   /* The enemy to shoot at: ahead of the ship, near it and near its line, with big ones and
      ones carrying power-ups first. It keeps to its target unless a much better one comes. */
   pick(game) {
+    if (this.lastStage !== game.stageIndex) {
+      this.lastStage = game.stageIndex;
+      this.target = null;
+    }
     const p = game.player;
     const cx = p.x + 16;
     const cy = p.y + 7;
     const worth = (e) => (e.x - cx) * this.style.reach + Math.abs(e.y - cy) - (e.big ? 60 : 0) - (e.drop ? 40 : 0);
-    const fair = (e) => !e.dead && !e.dying && !(e.delay > 0) && e.x > cx + 12 && e.x < game.width + 8;
-    let best = this.target && fair(this.target) && game.enemies.includes(this.target) ? this.target : null;
+    const fair = (e) => !e.dead && !e.gone && !e.dying && !(e.delay > 0) && e.x > cx + 12 && e.x < game.width + 8;
+    let best = this.target && fair(this.target) ? this.target : null;
     let bestWorth = best ? worth(best) - 30 : Infinity;
     for (const e of game.enemies) {
       if (!fair(e)) continue;

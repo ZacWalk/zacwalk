@@ -6,13 +6,17 @@
 const scene = document.querySelector('[data-attract]');
 const button = document.querySelector('[data-press-start]');
 let demo = null;
+let arcadeOpen = false;
 
 // After the page has loaded, and when the browser has a moment, so the game never holds up the
 // page. Not for anyone who has asked their browser to save data.
 if (scene && 'IntersectionObserver' in window && !navigator.connection?.saveData) {
   const begin = () =>
     import('./attract.js')
-      .then(({ attract }) => (demo = attract(scene)))
+      .then(({ attract }) => {
+        demo = attract(scene);
+        if (arcadeOpen) demo.pause();
+      })
       .catch((err) => console.error(err));
   const soon = () => (window.requestIdleCallback ? requestIdleCallback(begin, { timeout: 1500 }) : setTimeout(begin, 200));
   if (document.readyState === 'complete') soon();
@@ -34,9 +38,14 @@ if (button && 'HTMLDialogElement' in window) {
 
   let loading = null;
   let starting = false;
-  const load = () => (loading ??= import('./arcade.js'));
-  button.addEventListener('pointerenter', load, { once: true });
-  button.addEventListener('focus', load, { once: true });
+  const load = () =>
+    (loading ??= import('./arcade.js').catch((err) => {
+      loading = null;
+      throw err;
+    }));
+  const prefetch = () => load().catch(() => {});
+  button.addEventListener('pointerenter', prefetch, { once: true });
+  button.addEventListener('focus', prefetch, { once: true });
   button.addEventListener('click', async () => {
     // A second tap while the game is still loading would make a second AudioContext.
     if (starting) return;
@@ -51,12 +60,14 @@ if (button && 'HTMLDialogElement' in window) {
       audio = null;
     }
     const back = () => {
+      arcadeOpen = false;
       demo?.resume();
       showHi();
     };
     try {
-      const { play } = await load();
+      arcadeOpen = true;
       demo?.pause();
+      const { play } = await load();
       await play({ audio, opener: button, onClose: back });
     } catch (err) {
       audio?.close().catch(() => {});
