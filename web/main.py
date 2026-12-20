@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -77,6 +78,7 @@ class BlogPost(TypedDict):
     slug: str
     title: str
     published: str
+    updated: NotRequired[str]
     topic: str
     summary: str
     original_url: str | None
@@ -207,12 +209,21 @@ def _template_globals() -> dict[str, object]:
     }
 
 
+_HTML_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400"
+_FEED_CACHE_CONTROL = "public, max-age=3600"
+_ATOM_CACHE: tuple[str, str] | None = None
+
+
 @app.get("/")
-def index() -> str:
-    return render_template(
+def index() -> Response:
+    html = render_template(
         "index.html",
         canonical_url=f"{SITE_ORIGIN}/",
     )
+    response = Response(html, mimetype="text/html")
+    response.headers["Cache-Control"] = _HTML_CACHE_CONTROL
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @app.template_filter("blog_date")
@@ -220,28 +231,12 @@ def blog_date(value: str) -> str:
     return date.fromisoformat(value[:10]).strftime("%d %B %Y").lstrip("0")
 
 
-@app.template_filter("blog_text")
-def blog_text(post: BlogPost) -> str:
-    parts = [post["summary"]]
-    parts.extend(str(Markup(paragraph).striptags()) for paragraph in post["paragraphs"])
-    for section in post.get("sections", []):
-        parts.append(section["heading"])
-        parts.extend(
-            str(Markup(paragraph).striptags()) for paragraph in section["paragraphs"]
-        )
-        if code := section.get("code"):
-            assert "source" in code
-            parts.append(code["source"])
-    return "\n\n".join(parts)
-
-
-@app.template_filter("blog_highlight")
-def blog_highlight(code: BlogCode) -> Markup:
-    assert "source" in code
+@functools.lru_cache(maxsize=32)
+def _highlight_code(language: str, source: str) -> Markup:
     lexer = (
         MsvcCppLexer(stripnl=False, ensurenl=False)
-        if code["language"] == "cpp"
-        else get_lexer_by_name(code["language"], stripnl=False, ensurenl=False)
+        if language == "cpp"
+        else get_lexer_by_name(language, stripnl=False, ensurenl=False)
     )
     token_classes = (
         (Comment.PreprocFile, "token-string"),
@@ -254,7 +249,7 @@ def blog_highlight(code: BlogCode) -> Markup:
         (Name.Builtin, "token-register"),
     )
     parts: list[Markup] = []
-    for token, text in lex(code["source"], lexer):
+    for token, text in lex(source, lexer):
         css_class = next(
             (name for parent, name in token_classes if token in parent), None
         )
@@ -266,18 +261,35 @@ def blog_highlight(code: BlogCode) -> Markup:
     return Markup("").join(parts)
 
 
+@app.template_filter("blog_highlight")
+def blog_highlight(code: BlogCode) -> Markup:
+    assert "source" in code
+    return _highlight_code(code["language"], code["source"])
+
+
 @app.get("/blog")
-def blog() -> str:
-    return render_template(
+def blog() -> Response:
+    html = render_template(
         "blog.html",
         canonical_url=f"{SITE_ORIGIN}/blog",
         posts=_BLOG_POSTS,
         blog_updated=_BLOG_UPDATED,
     )
+    response = Response(html, mimetype="text/html")
+    response.headers["Cache-Control"] = _HTML_CACHE_CONTROL
+    response.add_etag()
+    return response.make_conditional(request)
 
 
-@app.get("/blog/atom.xml")
-def blog_atom() -> Response:
+@app.get("/blog/")
+def blog_slash() -> ResponseReturnValue:
+    return redirect("/blog", code=301)
+
+
+def _render_blog_atom() -> tuple[str, str]:
+    global _ATOM_CACHE
+    if _IS_PROD and _ATOM_CACHE is not None:
+        return _ATOM_CACHE
     entries = [
         (
             post,
@@ -291,16 +303,32 @@ def blog_atom() -> Response:
         for post in _BLOG_POSTS
     ]
     xml = render_template("blog_atom.xml", entries=entries, blog_updated=_BLOG_UPDATED)
+    etag = hashlib.sha256(xml.encode("utf-8")).hexdigest()
+    if _IS_PROD:
+        _ATOM_CACHE = (xml, etag)
+    return xml, etag
+
+
+@app.get("/blog/atom.xml")
+def blog_atom() -> Response:
+    xml, etag = _render_blog_atom()
     response = Response(xml, mimetype="application/atom+xml")
-    response.set_etag(hashlib.sha256(xml.encode("utf-8")).hexdigest())
+    response.headers["Cache-Control"] = _FEED_CACHE_CONTROL
+    response.set_etag(etag)
     return response.make_conditional(request)
 
 
 @app.get("/favicon.ico")
 def favicon() -> Response:
     return send_from_directory(
-        app.static_folder or "static", "zacwalk-portrait.svg", mimetype="image/svg+xml"
+        app.static_folder or "static", "favicon.ico", mimetype="image/x-icon"
     )
+
+
+@app.get("/static/game")
+@app.get("/static/game/<path:_name>")
+def _block_unversioned_game(_name: str = "") -> ResponseReturnValue:
+    abort(404)
 
 
 @app.get("/game/<version>/<name>")
@@ -350,8 +378,10 @@ def server_error(_error: Exception) -> tuple[str, int]:
 
 
 @app.get("/health")
-def health() -> tuple[str, int]:
-    return "ok", 200
+def health() -> Response:
+    response = Response("ok", status=200, mimetype="text/html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/about")
@@ -368,27 +398,25 @@ def robots_txt() -> Response:
         "Disallow: /health\n"
         f"Sitemap: {SITE_ORIGIN}/sitemap.xml\n"
     )
-    return Response(body, mimetype="text/plain")
+    response = Response(body, mimetype="text/plain")
+    response.headers["Cache-Control"] = _FEED_CACHE_CONTROL
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @app.get("/sitemap.xml")
 def sitemap_xml() -> Response:
-    # No <lastmod>: nothing records when the page last changed (App Engine stamps deployed
-    # files 1980-01-01), and search engines ignore a lastmod that is always today.
+    # Only emit <lastmod> where we track a genuine update timestamp; App Engine stamps
+    # deployed files 1980-01-01, and search engines ignore a lastmod that is always today.
     pages = [
-        {
-            "loc": f"{SITE_ORIGIN}/",
-            "changefreq": "weekly",
-            "priority": "1.0",
-        },
-        {
-            "loc": f"{SITE_ORIGIN}/blog",
-            "changefreq": "monthly",
-            "priority": "0.8",
-        },
+        {"loc": f"{SITE_ORIGIN}/"},
+        {"loc": f"{SITE_ORIGIN}/blog", "lastmod": _BLOG_UPDATED},
     ]
     xml = render_template("sitemap.xml", pages=pages)
-    return Response(xml, mimetype="application/xml")
+    response = Response(xml, mimetype="application/xml")
+    response.headers["Cache-Control"] = _FEED_CACHE_CONTROL
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 if __name__ == "__main__":

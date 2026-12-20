@@ -57,7 +57,7 @@ as GCC and Electron. Each story has one picture, which sits beside it and keeps 
 read; on phones it sits above.
 
 Descriptions follow the linked public GitHub READMEs. Only public repositories are linked.
-The Alpha Galactica and 64Ready cards use local copies of their original SVG logos;
+The Alpha Galactica, 64Ready and ImageWalker cards use local copies of their original SVG logos;
 project pictures come from the public repos' screenshots. Use a new filename when replacing
 an image, because App Engine caches pictures for 30 days.
 

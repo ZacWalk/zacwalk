@@ -3,6 +3,7 @@
 Hi, I’m Zac Walker. I’ve been making software since the ’90s.
 
 I wrote [Diffractor](https://diffractor.com) to organize my photos and videos,
+[ImageWalker](https://imagewalker.com) to browse them without an index,
 [Rethinkify](https://rethinkify.com) to review AI-written code and visualise
 large codebases, and I run [Alpha Galactica](https://alphagalactica.com) to
 research and follow tech stocks. I also built [64Ready](https://64ready.com) so

@@ -84,7 +84,7 @@ class ContentTests(unittest.TestCase):
             ],
         )
 
-    def test_about_links_to_my_sites_and_the_cards_match_structured_data(self) -> None:
+    def test_my_sites_cards_match_structured_data(self) -> None:
         html = self.response.get_data(as_text=True)
         match = re.search(r'id="sites".*?</section>', html, re.S)
         assert match is not None
@@ -103,23 +103,33 @@ class ContentTests(unittest.TestCase):
                 self.assertEqual(site["@id"], site["url"] + "#website")
                 self.assertEqual(site["author"], {"@id": person["@id"]})
         self.assertNotIn("https://zacwalk.com/", actual)
-        self.assertIn('href="#sites">My Sites</a>', html[html.index('id="about"') :])
 
     def test_normal_and_error_pages_share_the_portrait_favicon(self) -> None:
         icon_urls = set()
-        for path, status in (("/", 200), ("/missing", 404)):
+        expected_ico = (Path(app.static_folder or "static") / "favicon.ico").read_bytes()
+        for path, status in (("/", 200), ("/blog", 200), ("/missing", 404)):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, status)
+                html = response.get_data(as_text=True)
                 icons = re.findall(
                     r'<link rel="icon" href="([^"]+)" type="image/svg\+xml"',
-                    response.get_data(as_text=True),
+                    html,
                 )
                 self.assertEqual(len(icons), 1)
                 icon_urls.add(icons[0])
                 url = urlsplit(icons[0])
                 self.assertEqual(url.path, "/static/zacwalk-portrait.svg")
                 self.assertRegex(url.query, r"^v=[\w-]+$")
+                self.assertIn('<link rel="icon" href="/favicon.ico" sizes="48x48"', html)
+                self.assertIn(
+                    '<link rel="icon" href="/static/favicon-96.png" type="image/png" sizes="96x96"',
+                    html,
+                )
+                self.assertIn(
+                    '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180"',
+                    html,
+                )
                 with self.client.get(icons[0]) as icon:
                     self.assertEqual(icon.status_code, 200)
                     self.assertEqual(icon.mimetype, "image/svg+xml")
@@ -131,10 +141,16 @@ class ContentTests(unittest.TestCase):
                         root.findtext("{http://www.w3.org/2000/svg}title"),
                         "ZacWalk portrait icon",
                     )
-                    with self.client.get("/favicon.ico") as fallback:
-                        self.assertEqual(fallback.status_code, 200)
-                        self.assertEqual(fallback.mimetype, "image/svg+xml")
-                        self.assertEqual(fallback.get_data(), icon.get_data())
+                with self.client.get("/favicon.ico") as fallback:
+                    self.assertEqual(fallback.status_code, 200)
+                    self.assertEqual(fallback.mimetype, "image/x-icon")
+                    self.assertEqual(fallback.get_data(), expected_ico)
+                with self.client.get("/static/favicon-96.png") as png96:
+                    self.assertEqual(png96.status_code, 200)
+                    self.assertEqual(png96.mimetype, "image/png")
+                with self.client.get("/static/apple-touch-icon.png") as apple:
+                    self.assertEqual(apple.status_code, 200)
+                    self.assertEqual(apple.mimetype, "image/png")
         self.assertEqual(len(icon_urls), 1)
 
     def test_zacwalk_branding_and_canonical_metadata(self) -> None:
@@ -142,16 +158,33 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
         self.assertIn(
-            '<h1 class="topbar-brand"><a class="topbar-home" href="#top">ZacWalk'
-            '<span class="visually-hidden"> — Zac Walker</span></a></h1>',
+            '<a class="topbar-home" href="#top">ZacWalk'
+            '<span class="visually-hidden"> — Zac Walker</span></a>',
+            html,
+        )
+        self.assertIn(
+            '<h1 class="about-lede">I&rsquo;m Zac Walker, a father of three,'
+            " software maker and pragmatist.</h1>",
             html,
         )
         self.assertIn(
             "<title>Zac Walker — Software Projects &amp; Open Source | ZacWalk</title>",
             html,
         )
+        desc = re.search(r'<meta name="description"\s+content="([^"]+)"', html)
+        assert desc is not None
+        self.assertLessEqual(len(desc.group(1)), 155)
         self.assertIn('rel="canonical" href="https://zacwalk.com/"', html)
         self.assertIn('property="og:site_name" content="ZacWalk"', html)
+        self.assertIn(
+            'property="og:image" content="https://zacwalk.com/static/images/zac-og.jpg"',
+            html,
+        )
+        self.assertIn('property="og:image:type" content="image/jpeg"', html)
+        self.assertIn(
+            'name="twitter:image" content="https://zacwalk.com/static/images/zac-og.jpg"',
+            html,
+        )
         # ZacWalk's header and hero stay branded ZacWalk while My Sites lists Rethinkify.
         self.assertNotIn("Rethinkify", html[html.index("<body") : html.index('id="sites"')])
         match = re.search(
@@ -184,8 +217,13 @@ class ContentTests(unittest.TestCase):
         self.assertIn(
             "Sitemap: https://zacwalk.com/sitemap.xml", robots.get_data(as_text=True)
         )
-        sitemap = self.client.get("/sitemap.xml", base_url="https://zacwalk.com")
-        self.assertIn("<loc>https://zacwalk.com/</loc>", sitemap.get_data(as_text=True))
+        sitemap_text = self.client.get(
+            "/sitemap.xml", base_url="https://zacwalk.com"
+        ).get_data(as_text=True)
+        self.assertIn("<loc>https://zacwalk.com/</loc>", sitemap_text)
+        self.assertIn("<lastmod>", sitemap_text)
+        self.assertNotIn("<changefreq>", sitemap_text)
+        self.assertNotIn("<priority>", sitemap_text)
 
     def test_old_and_www_hosts_redirect_to_zacwalk_without_losing_the_query(
         self,
@@ -217,7 +255,6 @@ class ContentTests(unittest.TestCase):
             {
                 "dd",
                 "ddc",
-                "dde",
                 "diffractor",
                 "dos4z",
                 "electron-bench",
@@ -263,6 +300,7 @@ class ContentTests(unittest.TestCase):
         sources = {
             "/static/images/alpha-galactica-logo.svg",
             "/static/images/64ready-logo.svg",
+            "/static/images/imagewalker-logo.svg",
         }
         logos = [
             image
@@ -293,6 +331,12 @@ class ContentTests(unittest.TestCase):
             response = self.client.get("/about")
             self.assertEqual(response.status_code, 301)
             self.assertEqual(response.headers["Location"], "/#about")
+        with self.subTest(route="/blog/"):
+            response = self.client.get("/blog/")
+            self.assertEqual(response.status_code, 301)
+            self.assertEqual(response.headers["Location"], "/blog")
+        with self.subTest(route="/static/game/boot.js"):
+            self.assertEqual(self.client.get("/static/game/boot.js").status_code, 404)
         for route, status, mimetype in (
             ("/health", 200, "text/html"),
             ("/robots.txt", 200, "text/plain"),
@@ -303,6 +347,26 @@ class ContentTests(unittest.TestCase):
                 response = self.client.get(route)
                 self.assertEqual(response.status_code, status)
                 self.assertEqual(response.mimetype, mimetype)
+        self.assertEqual(
+            self.client.get("/health").headers.get("Cache-Control"), "no-store"
+        )
+        for route, expected_cc in (
+            ("/", "public, max-age=300, stale-while-revalidate=86400"),
+            ("/blog", "public, max-age=300, stale-while-revalidate=86400"),
+            ("/robots.txt", "public, max-age=3600"),
+            ("/sitemap.xml", "public, max-age=3600"),
+        ):
+            with self.subTest(cache_route=route):
+                response = self.client.get(route)
+                self.assertEqual(response.headers.get("Cache-Control"), expected_cc)
+                etag = response.headers.get("ETag")
+                self.assertIsNotNone(etag)
+                self.assertEqual(
+                    self.client.get(
+                        route, headers={"If-None-Match": etag}
+                    ).status_code,
+                    304,
+                )
 
 
 class BlogTests(unittest.TestCase):
@@ -376,6 +440,15 @@ class BlogTests(unittest.TestCase):
             "hp-handheld-collection": "2024-08-25",
             "old-computers": "2023-04-20",
         }
+        self.assertIn(
+            'property="og:image" content="https://zacwalk.com/static/images/zac-og.jpg"',
+            self.html,
+        )
+        self.assertIn('property="og:image:type" content="image/jpeg"', self.html)
+        self.assertIn(
+            'name="twitter:image" content="https://zacwalk.com/static/images/zac-og.jpg"',
+            self.html,
+        )
         for post in self.posts:
             with self.subTest(slug=post["slug"]):
                 article = next(
@@ -385,17 +458,18 @@ class BlogTests(unittest.TestCase):
                 )
                 self.assertEqual(article["url"], article["@id"])
                 self.assertEqual(article["headline"], post["title"])
+                self.assertEqual(article["description"], post["summary"])
                 self.assertEqual(article["datePublished"], post["published"])
                 self.assertEqual(article["author"]["@id"], "https://zacwalk.com/#zac")
-                self.assertGreater(len(article["articleBody"]), len(post["summary"]))
-                self.assertTrue(
-                    article["articleBody"].startswith(post["summary"] + "\n\n")
-                )
-                self.assertNotRegex(article["articleBody"], r"<(?:p|a|strong)\b")
+                self.assertNotIn("articleBody", article)
                 date = datetime.fromisoformat(post["published"])
-                self.assertLessEqual(
-                    date, datetime.fromisoformat(article["dateModified"])
-                )
+                if "updated" in post:
+                    self.assertEqual(article["dateModified"], post["updated"])
+                    self.assertLessEqual(
+                        date, datetime.fromisoformat(article["dateModified"])
+                    )
+                else:
+                    self.assertNotIn("dateModified", article)
                 if post["slug"] in dates:
                     self.assertEqual(date.date().isoformat(), dates[post["slug"]])
                 else:
@@ -533,8 +607,8 @@ class BlogTests(unittest.TestCase):
             for item in self.graph
             if item.get("@id") == "https://zacwalk.com/blog#sse-image-resizing"
         )
-        self.assertIn(source, article["articleBody"])
-        self.assertIn("Mapping coordinates", article["articleBody"])
+        self.assertEqual(article["headline"], "Fast image zooming with SSE2")
+        self.assertNotIn("articleBody", article)
 
     def test_code_component_escapes_markup_without_changing_copied_text(self) -> None:
         source = '<script>alert("not executable");</script>\nif (left < right && count > 0) {}\n'

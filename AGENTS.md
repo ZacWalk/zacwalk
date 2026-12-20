@@ -90,9 +90,10 @@ web/
 - Every `<img>` carries explicit `width`/`height` to avoid layout shift.
 - Images are WebP (or SVG for logos, charts and diagrams), at most 1200px wide. Project images come
   from the screenshots each repo publishes (stacked in `.shot-stack` galleries where a theme covers
-  several projects). The Alpha Galactica and 64Ready cards use copies of the original SVG logos from
-  their sibling site repos. `app.yaml` caches `/static/images` for 30 days and images carry no `?v=`
-  token, so when a picture changes, give it a new file name and delete the old one. Reusing a name
+  several projects). The Alpha Galactica, 64Ready and ImageWalker cards use copies of the original SVG
+  logos from their sibling site repos; ImageWalker's is the four-colour mark of its favicon. `app.yaml`
+  caches `/static/images` for 30 days and images carry no `?v=` token, so when a picture changes,
+  give it a new file name and delete the old one. Reusing a name
   serves the old picture to returning visitors. The portrait keeps its source name; bump its `v` in
   the favicon links and the shared card template so cached copies cannot hide a redraw. Delete
   pictures the page stops using; they stay in git history.

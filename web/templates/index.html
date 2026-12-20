@@ -7,14 +7,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zac Walker — Software Projects &amp; Open Source | ZacWalk</title>
   <meta name="description"
-    content="Zac Walker builds photo software, compilers, emulators and market-data tools in C++ and Rust — Diffractor, GCC's Windows on Arm target, local CPU AI, C64 emulators and more. Projects, code and career." />
+    content="Zac Walker builds photo apps, compilers, emulators and market tools in C++ and Rust — Diffractor, GCC Windows on Arm, local CPU AI and 64Ready." />
   <meta name="author" content="Zac Walker" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#111416" />
   <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="{{ canonical_url }}" />
   <link rel="alternate" type="application/atom+xml" title="Zac Walker's blog" href="{{ site_origin }}/blog/atom.xml" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="{{ url_for('static', filename='zacwalk-portrait.svg', v='face-3') }}" type="image/svg+xml" sizes="any" />
+  <link rel="icon" href="{{ url_for('static', filename='favicon-96.png') }}" type="image/png" sizes="96x96" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}" sizes="180x180" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="profile" />
@@ -24,7 +27,8 @@
     content="Photo software, compilers, emulators and market-data tools in C++ and Rust — Diffractor, GCC's Windows on Arm target, local CPU AI, C64 emulators and more." />
   <meta property="og:url" content="{{ canonical_url }}" />
   <meta property="og:locale" content="en_GB" />
-  <meta property="og:image" content="{{ site_origin }}/static/images/zac.webp" />
+  <meta property="og:image" content="{{ site_origin }}/static/images/zac-og.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="677" />
   <meta property="og:image:height" content="800" />
   <meta property="og:image:alt" content="Zac Walker" />
@@ -34,19 +38,24 @@
   <meta name="twitter:title" content="Zac Walker — Software Projects &amp; Open Source | ZacWalk" />
   <meta name="twitter:description"
     content="Photo software, compilers, emulators and market-data tools in C++ and Rust — Diffractor, GCC's Windows on Arm target, local CPU AI, C64 emulators and more." />
-  <meta name="twitter:image" content="{{ site_origin }}/static/images/zac.webp" />
+  <meta name="twitter:image" content="{{ site_origin }}/static/images/zac-og.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Share+Tech+Mono&family=Sixtyfour:SCAN@45&family=VT323&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Share+Tech+Mono&family=VT323&display=swap"
+    rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sixtyfour:SCAN@45&text=ZACWALK&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
   {{ site_menu.identity_css() }}
   {{ site_menu.reading_css() }}
   {{ site_menu.assets() }}
   {{ site_menu.cards_css() }}
-  <link rel="preload" as="image" href="/static/images/zac.webp" fetchpriority="high" />
+  <link rel="preload" as="image"
+    imagesrcset="/static/images/zac-320.webp 320w, /static/images/zac.webp 677w"
+    imagesizes="(max-width: 720px) 160px, 200px" fetchpriority="high" />
   <!-- Once the page has loaded, the game plays itself behind the portrait; PRESS START plays it. -->
   <script type="module" src="/game/{{ game_version }}/boot.js"></script>
 
@@ -105,6 +114,7 @@
             {%- for name, url in [
                   ("Diffractor", "https://diffractor.com/"),
                   ("64Ready", "https://64ready.com/"),
+                  ("ImageWalker", "https://imagewalker.com/"),
                   ("Alpha Galactica", "https://alphagalactica.com/"),
                   ("OldThinkPad", "https://oldthinkpad.com/"),
                   ("Rethinkify", "https://rethinkify.com/")] %}
@@ -132,7 +142,7 @@
   <div class="page-shell">
     <nav class="topbar" aria-label="Sections">
       <div class="topbar-inner">
-        <h1 class="topbar-brand"><a class="topbar-home" href="#top">ZacWalk<span class="visually-hidden"> — Zac Walker</span></a></h1>
+        <a class="topbar-home" href="#top">ZacWalk<span class="visually-hidden"> — Zac Walker</span></a>
         {% call site_menu.navigation() %}
         <ul class="topbar-links">
           <li><a href="#sites">Sites</a></li>
@@ -149,8 +159,10 @@
         <div class="hud">
           <span class="hud-meter" aria-hidden="true"></span>
           <div class="hud-frame" data-covers-game>
-            <img src="/static/images/zac.webp" alt="Zac Walker" width="677" height="800" fetchpriority="high"
-              decoding="async" />
+            <img src="/static/images/zac.webp"
+              srcset="/static/images/zac-320.webp 320w, /static/images/zac.webp 677w"
+              sizes="(max-width: 720px) 160px, 200px"
+              alt="Zac Walker" width="677" height="800" fetchpriority="high" />
           </div>
           <span class="hud-meter" aria-hidden="true"></span>
           <pre class="hud-readout" aria-hidden="true" data-covers-game>SCAN     COMPLETE
@@ -166,7 +178,7 @@ STATUS   STILL LEARNING</pre>
         <button class="demo-motion" type="button" data-demo-motion hidden>Pause demo</button>
       </div>
       <div class="hero-text">
-        <p class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</p>
+        <h1 class="about-lede">I&rsquo;m Zac Walker, a father of three, software maker and pragmatist.</h1>
         <p class="eyebrow">Learn, unlearn, relearn —
           <a href="https://en.wikipedia.org/wiki/Alvin_Toffler" target="_blank" rel="noopener"
             title="Alvin Toffler">AT</a>
@@ -226,7 +238,7 @@ STATUS   STILL LEARNING</pre>
                 </div>
                 <div class="shot-card" tabindex="0">
                   <div class="theme-shot-screen">
-                    <img src="/static/images/shot-imagewalker-30.webp" alt="ImageWalker 3.0 20th anniversary edition"
+                    <img src="/static/images/shot-imagewalker-30.webp" alt="ImageWalker 3.0 browsing a photo gallery"
                       width="900" height="562" loading="lazy" decoding="async" />
                   </div>
                   <span class="shot-label">ImageWalker 3.0</span>
@@ -242,7 +254,7 @@ STATUS   STILL LEARNING</pre>
               <figcaption>Diffractor alongside ImageWalker 3.0 and the 1998 original.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
-              <p>In 1998 I wrote <a href="https://imagewalker.com" target="_blank" rel="noopener">ImageWalker</a>, a
+              <p>In 1998 I wrote <a href="https://imagewalker.com/" target="_blank" rel="noopener">ImageWalker</a>, a
                 thumbnail browser and image viewer. I have been trying to organise my photos ever since.
                 In the 2000s it was downloaded more than two million times, and it later grew into
                 <a href="https://diffractor.com/" target="_blank" rel="noopener">Diffractor</a>.</p>
@@ -251,8 +263,9 @@ STATUS   STILL LEARNING</pre>
                 <a href="https://github.com/ZacWalk/diffractor" target="_blank" rel="noopener">open source</a>.</p>
               <p>In 2026 I made a 20th anniversary edition of
                 <a href="https://github.com/ZacWalk/imagewalker" target="_blank" rel="noopener">imagewalker</a>,
-                bringing the earlier releases back to modern Windows alongside version 3.0. Diffractor and
-                ImageWalker both use my
+                bringing the earlier releases back to modern Windows alongside version 3.0. ImageWalker 3.0 is the
+                minimal one: Diffractor's viewer and editing tools without the index, for when I just want to look
+                through a folder. Diffractor and ImageWalker both use my
                 <a href="https://github.com/ZacWalk/libfiles" target="_blank" rel="noopener">libfiles</a> — a
                 library for media formats and metadata, so a format fix lands in both. Diffractor uses my
                 <a href="https://github.com/ZacWalk/libmug" target="_blank" rel="noopener">libmug</a> for on-device
@@ -270,10 +283,10 @@ STATUS   STILL LEARNING</pre>
               <div class="shot-stack">
                 <div class="shot-card" tabindex="0">
                   <div class="theme-shot-screen">
-                    <img src="/static/images/shot-dde-v1.webp" alt="dde code editor with build output beside the code"
+                    <img src="/static/images/shot-rethinkify-v1.webp" alt="Rethinkify's Review queue beside a finding opened in the editor"
                       width="900" height="562" loading="lazy" decoding="async" />
                   </div>
-                  <span class="shot-label">dde</span>
+                  <span class="shot-label">Rethinkify</span>
                 </div>
                 <div class="shot-card" tabindex="0">
                   <div class="theme-shot-screen">
@@ -304,7 +317,7 @@ STATUS   STILL LEARNING</pre>
                   <span class="shot-label">stuntcarracer</span>
                 </div>
               </div>
-              <figcaption>dde, potato, fast-draw, zpilot and Stunt Car Racer.</figcaption>
+              <figcaption>Rethinkify, potato, fast-draw, zpilot and Stunt Car Racer.</figcaption>
             </figure>
             <div class="theme-story" data-reading="panel">
               <section>
@@ -312,7 +325,19 @@ STATUS   STILL LEARNING</pre>
                 <p>Win32 dominated the first 10 years of my career. For my own desktop apps I built
                   <a href="https://github.com/ZacWalk/libdesktop" target="_blank" rel="noopener">libdesktop</a>,
                   a C++ platform, 2D rendering and UI library for Windows and Linux. It handles windows, input, layout, controls and drawing in one small static
-                  library, and now sits under Diffractor, ImageWalker 3.0 and other apps.</p>                
+                  library, and now sits under Diffractor, ImageWalker 3.0, Rethinkify and other apps.</p>
+              </section>
+              <section>
+                <h4>Reviewing and navigating code</h4>
+                <p>When an agent writes the code, what&rsquo;s left is reading it. Reviewing that code, and finding
+                  my way around large codebases, is the problem I&rsquo;m trying to solve with
+                  <a href="https://rethinkify.com/" target="_blank" rel="noopener">Rethinkify</a>. It shows what has
+                  changed since I last looked and what needs my eyes first, such as a weakened test or a swallowed
+                  error, then hands my notes back to the agent as a prompt. Around the review, it&rsquo;s a fast
+                  navigator for large repositories that needs no language server.</p>
+              </section>
+              <section>
+                <h4>Other desktop apps</h4>
                 <p><a href="https://github.com/ZacWalk/potato" target="_blank" rel="noopener">potato</a> is the
                   browser I wrote to learn CSS. Its HTML and CSS engine became a reusable library, libwebvis.
                   <a href="https://github.com/ZacWalk/fast-draw" target="_blank" rel="noopener">fast-draw</a>
@@ -329,14 +354,8 @@ STATUS   STILL LEARNING</pre>
                 <p>My London neighbour, a Swedish furniture designer, had the idea for
                   <a href="https://github.com/ZacWalk/ergo-active" target="_blank" rel="noopener">ergo-active</a>.
                   It reminds you to take a break when you&rsquo;ve been at the computer too long.</p>
-              </section>
-              <section>
-                <h4>My build system</h4>
-                <p>My C++ code builds with CMake, driven by my own PowerShell build tool
-                  <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a>.</p>
-                <p>I also have a minimal code editor for it,
-                  <a href="https://github.com/ZacWalk/dde" target="_blank" rel="noopener">dde</a>.
-                  It can build, test and run a project.</p>
+                <p>Each of my C++ repos builds with CMake through a small
+                  <a href="https://github.com/ZacWalk/dd" target="_blank" rel="noopener">dd</a> script of its own.</p>
               </section>
               <section>
                 <h4>Working on Electron</h4>
@@ -392,7 +411,7 @@ STATUS   STILL LEARNING</pre>
               <section>
                 <h4>Running old machines</h4>
                 <p>What I love about the Commodore 64 is that you can follow a program all the way down to the chips.
-                  In <a href="https://64ready.com" target="_blank" rel="noopener">64Ready</a> you can type BASIC into
+                  In <a href="https://64ready.com/" target="_blank" rel="noopener">64Ready</a> you can type BASIC into
                   a live machine, single-step 6502 assembly, or watch the bus traffic as it boots.
                   <a href="https://github.com/ZacWalk/lib64" target="_blank" rel="noopener">lib64</a> is my
                   embeddable C++ C64 emulator, with a small desktop host for Windows and Linux.</p>
@@ -462,8 +481,8 @@ STATUS   STILL LEARNING</pre>
                   rel="noopener">low-ban</a> could send the outlines of a face alongside it. You could still tell
                 when someone smiled. I use the same webcam frames to compare a learned autoencoder with a
                 conventional codec.</p>
-              <p>Having been a compiler engineer for a while, I also wondered how far I could get running an LLM on
-                an ordinary CPU. <a href="https://github.com/ZacWalk/nncpu" target="_blank" rel="noopener">nncpu</a>
+              <p>Not owning a fancy graphics card, I was interested in how fast an LLM could run on a normal
+                CPU. <a href="https://github.com/ZacWalk/nncpu" target="_blank" rel="noopener">nncpu</a>
                 is where that led: a Rust library and command-line app, ported from my earlier C++ implementation.
                 It runs GGUF models such as Gemma, Llama and Qwen with quantised weights and AVX2/FMA kernels.
                 You can chat with it, use tool calls and embeddings, or put it in your own app. It runs locally
@@ -488,7 +507,7 @@ STATUS   STILL LEARNING</pre>
             <div class="theme-story" data-reading="panel">
               <p>I worked in technology at investment banks before moving to big tech, and I still build tools for
                 my own investing research. I put those notes online at
-                <a href="https://alphagalactica.com" target="_blank" rel="noopener">Alpha Galactica</a> in case
+                <a href="https://alphagalactica.com/" target="_blank" rel="noopener">Alpha Galactica</a> in case
                 they&rsquo;re useful to anyone else.</p>
               <p>I use it to follow a few long-running tech themes — AI compute, power and minerals, robotics, and
                 how software businesses are adapting — and see how they hold up across market cycles. Each day it
@@ -518,8 +537,7 @@ STATUS   STILL LEARNING</pre>
             </header>
 
             <p>I joined Microsoft in 2013 to work on Skype video calling. Since then I&rsquo;ve worked on Teams,
-              compilers for Windows on Arm and services written in Rust. For the things I build outside work,
-              see <a href="#sites">My Sites</a>.</p>
+              compilers for Windows on Arm and services written in Rust.</p>
 
             <ol class="timeline">
               <li class="entry">
@@ -610,8 +628,8 @@ STATUS   STILL LEARNING</pre>
                 <span class="job-dates">1996 – 2004</span>
               </p>
             </header>
-            <p>I led development of a C++ desktop application for drawing business processes and wrote its 2D
-              renderer. After we introduced agile methods, QA and users reported 60% fewer bugs.</p>
+            <p>I worked on (and eventually managed) a C++ desktop application for drawing business processes and
+              wrote its 2D renderer. After we introduced agile methods, QA and users reported 60% fewer bugs.</p>
             <p>It was a small team. George Keeling, the founder, was my boss for much of that time. His energy
               made Casewise one of the most enjoyable places I&rsquo;ve worked.</p>
           </article>

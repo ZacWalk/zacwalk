@@ -157,14 +157,6 @@ a {
   padding: 0 1.5rem;
 }
 
-.topbar-brand {
-  flex: none;
-  display: flex;
-  align-items: center;
-  margin: 0;
-  line-height: 1;
-}
-
 /* Chrome, the way 80s film titles did it: steel above a hard horizon line, and a sunset
    reflected below it. A few scan lines show through. Browsers that cannot clip a background
    to text keep plain light text rather than an invisible wordmark. */
@@ -1880,6 +1872,8 @@ html.arcade-open {
   align-self: center;
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
   border: 1px solid var(--line-strong);
   border-radius: 0.25rem;
 }

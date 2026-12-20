@@ -3,8 +3,9 @@
 {%- for page in pages %}
   <url>
     <loc>{{ page.loc }}</loc>
-    <changefreq>{{ page.changefreq }}</changefreq>
-    <priority>{{ page.priority }}</priority>
+    {%- if page.lastmod %}
+    <lastmod>{{ page.lastmod }}</lastmod>
+    {%- endif %}
   </url>
 {%- endfor %}
 </urlset>
